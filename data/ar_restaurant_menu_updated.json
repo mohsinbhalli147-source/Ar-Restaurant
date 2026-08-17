@@ -1,0 +1,897 @@
+{
+  "restaurant_name": "AR Restaurant Pasrur",
+  "categories": [
+    {
+      "category_id": "starter",
+      "category_name": "Starter",
+      "icon": "🥗",
+      "color": "#FF6B35",
+      "sort_order": 1,
+      "items": [
+        {
+          "item_id": "starter_russian_salad",
+          "name": "AR Special Russians Salad",
+          "serving": "2 Persons",
+          "price": 700,
+          "image_url": "assets/images/menu/russian_salad.jpg"
+        }
+      ]
+    },
+    {
+      "category_id": "ar_signatures",
+      "category_name": "AR Signatures",
+      "icon": "⭐",
+      "color": "#E63946",
+      "sort_order": 2,
+      "items": [
+        {
+          "item_id": "sig_chicken_pulao",
+          "name": "Chicken Pulao",
+          "serving": "Per person",
+          "price": 320,
+          "image_url": "assets/images/menu/chicken_pulao.jpg"
+        },
+        {
+          "item_id": "sig_chicken_shami",
+          "name": "Chicken Shami",
+          "serving": "1 Piece",
+          "price": 70,
+          "image_url": "assets/images/menu/chicken_shami.jpg"
+        },
+        {
+          "item_id": "sig_beef_shami",
+          "name": "Beef Shami",
+          "serving": "1 Piece",
+          "price": 80,
+          "image_url": "assets/images/menu/beef_shami.jpg"
+        }
+      ]
+    },
+    {
+      "category_id": "ar_special_karahi",
+      "category_name": "AR Special Karahi, Shanwari, Qorma, White Karahi",
+      "icon": "🍖",
+      "color": "#E76F51",
+      "sort_order": 3,
+      "items": [
+        {
+          "item_id": "karahi_chicken_half",
+          "name": "Chicken Half",
+          "serving": "Half",
+          "price": 980,
+          "image_url": "assets/images/menu/chicken_karahi.jpg"
+        },
+        {
+          "item_id": "karahi_chicken_full",
+          "name": "Chicken Full",
+          "serving": "Full",
+          "price": 1950,
+          "image_url": "assets/images/menu/chicken_karahi.jpg"
+        },
+        {
+          "item_id": "karahi_beef_half",
+          "name": "Beef Half",
+          "serving": "Half",
+          "price": 1480,
+          "image_url": "assets/images/menu/beef_karahi.jpg"
+        },
+        {
+          "item_id": "karahi_beef_full",
+          "name": "Beef Full",
+          "serving": "Full",
+          "price": 2870,
+          "image_url": "assets/images/menu/beef_karahi.jpg"
+        },
+        {
+          "item_id": "karahi_mutton_half",
+          "name": "Mutton Half",
+          "serving": "Half",
+          "price": 2480,
+          "image_url": "assets/images/menu/mutton_karahi.jpg"
+        },
+        {
+          "item_id": "karahi_mutton_full",
+          "name": "Mutton Full",
+          "serving": "Full",
+          "price": 4950,
+          "image_url": "assets/images/menu/mutton_karahi.jpg"
+        },
+        {
+          "item_id": "karahi_desi_murgh_half",
+          "name": "AR Special Desi Murgh Half",
+          "serving": "Half",
+          "price": 2450,
+          "image_url": "assets/images/menu/desi_murgh.jpg"
+        },
+        {
+          "item_id": "karahi_desi_murgh_full",
+          "name": "AR Special Desi Murgh Full",
+          "serving": "Full",
+          "price": 4850,
+          "image_url": "assets/images/menu/desi_murgh.jpg"
+        },
+        {
+          "item_id": "karahi_chicken_special_half",
+          "name": "Chicken Special Karahi Half",
+          "serving": "Half",
+          "price": 1100,
+          "image_url": "assets/images/menu/chicken_special_karahi.jpg"
+        },
+        {
+          "item_id": "karahi_chicken_special_full",
+          "name": "Chicken Special Karahi Full",
+          "serving": "Full",
+          "price": 2200,
+          "image_url": "assets/images/menu/chicken_special_karahi.jpg"
+        },
+        {
+          "item_id": "karahi_mutton_special_half",
+          "name": "Mutton Special Karahi Half",
+          "serving": "Half",
+          "price": 2600,
+          "image_url": "assets/images/menu/mutton_special_karahi.jpg"
+        },
+        {
+          "item_id": "karahi_mutton_special_full",
+          "name": "Mutton Special Karahi Full",
+          "serving": "Full",
+          "price": 5150,
+          "image_url": "assets/images/menu/mutton_special_karahi.jpg"
+        },
+        {
+          "item_id": "karahi_desi_murgh_simple_half",
+          "name": "Desi Murgh Half",
+          "serving": "Half",
+          "price": 2380,
+          "image_url": "assets/images/menu/desi_murgh_simple.jpg"
+        },
+        {
+          "item_id": "karahi_desi_murgh_simple_full",
+          "name": "Desi Murgh Full",
+          "serving": "Full",
+          "price": 4750,
+          "image_url": "assets/images/menu/desi_murgh_simple.jpg"
+        }
+      ]
+    },
+    {
+      "category_id": "ar_mandi",
+      "category_name": "AR Special Mandi",
+      "icon": "🍚",
+      "color": "#F4A261",
+      "sort_order": 4,
+      "items": [
+        {
+          "item_id": "mandi_mutton",
+          "name": "AR Mutton Mandi",
+          "serving": "5 Persons (Pre Order Before 3 Hours)",
+          "price": 9500,
+          "image_url": "assets/images/menu/mutton_mandi.jpg"
+        },
+        {
+          "item_id": "mandi_chicken",
+          "name": "AR Chicken Mandi",
+          "serving": "4 Persons (Pre Order Before 3 Hours)",
+          "price": 3850,
+          "image_url": "assets/images/menu/chicken_mandi.jpg"
+        },
+        {
+          "item_id": "mandi_rosh_half",
+          "name": "Mutton Rosh Half",
+          "serving": "Half (Pre Order)",
+          "price": 2800,
+          "image_url": "assets/images/menu/mutton_rosh.jpg"
+        },
+        {
+          "item_id": "mandi_rosh_full",
+          "name": "Mutton Rosh Full",
+          "serving": "Full (Pre Order)",
+          "price": 5600,
+          "image_url": "assets/images/menu/mutton_rosh.jpg"
+        }
+      ]
+    },
+    {
+      "category_id": "ar_pasta",
+      "category_name": "AR Pasta",
+      "icon": "🍝",
+      "color": "#2A9D8F",
+      "sort_order": 5,
+      "items": [
+        {
+          "item_id": "pasta_alfredo",
+          "name": "Alfredo Pasta",
+          "serving": "Standard",
+          "price": 1350,
+          "image_url": "assets/images/menu/alfredo_pasta.jpg"
+        }
+      ]
+    },
+    {
+      "category_id": "ar_special_qeema",
+      "category_name": "AR Special Qeema",
+      "icon": "🥘",
+      "color": "#457B9D",
+      "sort_order": 6,
+      "items": [
+        {
+          "item_id": "qeema_chicken_half",
+          "name": "Chicken Qeema Half",
+          "serving": "Half",
+          "price": 1200,
+          "image_url": "assets/images/menu/chicken_qeema.jpg"
+        },
+        {
+          "item_id": "qeema_chicken_full",
+          "name": "Chicken Qeema Full",
+          "serving": "Full",
+          "price": 2350,
+          "image_url": "assets/images/menu/chicken_qeema.jpg"
+        }
+      ]
+    },
+    {
+      "category_id": "ar_naan_roti",
+      "category_name": "AR Special Naan & Roti",
+      "icon": "🫓",
+      "color": "#6A4C93",
+      "sort_order": 7,
+      "items": [
+        {
+          "item_id": "naan_sheer_maal",
+          "name": "Sheer Maal Naan",
+          "serving": "1 Piece",
+          "price": 170,
+          "image_url": "assets/images/menu/sheer_maal_naan.jpg"
+        },
+        {
+          "item_id": "naan_cheese",
+          "name": "Cheese Naan",
+          "serving": "1 Piece",
+          "price": 480,
+          "image_url": "assets/images/menu/cheese_naan.jpg"
+        },
+        {
+          "item_id": "naan_chicken_cheese",
+          "name": "Chicken Cheese Naan",
+          "serving": "1 Piece",
+          "price": 380,
+          "image_url": "assets/images/menu/chicken_cheese_naan.jpg"
+        },
+        {
+          "item_id": "naan_garlic",
+          "name": "Garlic Naan",
+          "serving": "1 Piece",
+          "price": 120,
+          "image_url": "assets/images/menu/garlic_naan.jpg"
+        },
+        {
+          "item_id": "roti_khattori",
+          "name": "Khattori Roti",
+          "serving": "1 Piece",
+          "price": 120,
+          "image_url": "assets/images/menu/khottori_roti.jpg"
+        },
+        {
+          "item_id": "naan_kalwanji",
+          "name": "Kalwanji Naan",
+          "serving": "1 Piece",
+          "price": 40,
+          "image_url": "assets/images/menu/kalwanji_naan.jpg"
+        },
+        {
+          "item_id": "naan_ar_special",
+          "name": "AR Special Naan",
+          "serving": "1 Piece",
+          "price": 120,
+          "image_url": "assets/images/menu/ar_special_naan.jpg"
+        },
+        {
+          "item_id": "naan_nutella",
+          "name": "Nutella Naan",
+          "serving": "1 Piece",
+          "price": 150,
+          "image_url": "assets/images/menu/nutella_naan.jpg"
+        },
+        {
+          "item_id": "naan_roghni",
+          "name": "Roghni Naan",
+          "serving": "1 Piece",
+          "price": 300,
+          "image_url": "assets/images/menu/roghni_naan.jpg"
+        },
+        {
+          "item_id": "naan_beef_qeema",
+          "name": "Beef Qeema Naan",
+          "serving": "1 Piece",
+          "price": 380,
+          "image_url": "assets/images/menu/beef_qeema_naan.jpg"
+        },
+        {
+          "item_id": "roti_desi",
+          "name": "Desi Roti",
+          "serving": "Per person",
+          "price": 60,
+          "image_url": "assets/images/menu/desi_roti.jpg"
+        }
+      ]
+    },
+    {
+      "category_id": "ar_bbq_platters",
+      "category_name": "AR BBQ Platters",
+      "icon": "🍗",
+      "color": "#E9C46A",
+      "sort_order": 8,
+      "items": [
+        {
+          "item_id": "bbq_platter_2p",
+          "name": "BBQ Platter 2 Persons",
+          "serving": "2 Persons (2 Kabab, 4 Malai Boti, 8 Tikka, Eggs, Nuts, Veg, Rice)",
+          "price": 2150,
+          "image_url": "assets/images/menu/bbq_platter_2p.jpg"
+        },
+        {
+          "item_id": "bbq_platter_4p",
+          "name": "BBQ Platter 4 Persons",
+          "serving": "4 Persons (4 Kabab, 5 Malai Boti, 12 Tikka Boti, Eggs, Nuts, Veg, Rice)",
+          "price": 3500,
+          "image_url": "assets/images/menu/bbq_platter_4p.jpg"
+        },
+        {
+          "item_id": "bbq_platter_6p",
+          "name": "BBQ Platter 6 Persons",
+          "serving": "6 Persons (3 Rashmi Kabab, 5 Malai Boti, 5 Chicken Kabab, 5 Tikka Boti, 5 Haryali Boti, 5 Anari Boti, Eggs, Veg, Nuts, Rice, 5 Mint Margarita)",
+          "price": 4750,
+          "image_url": "assets/images/menu/bbq_platter_6p.jpg"
+        }
+      ]
+    },
+    {
+      "category_id": "bbq_portion",
+      "category_name": "BBQ Portion",
+      "icon": "🍢",
+      "color": "#FFD166",
+      "sort_order": 9,
+      "items": [
+        {
+          "item_id": "bbq_chicken_tikka",
+          "name": "Chicken Tikka Boti (4 Pcs)",
+          "serving": "4 Pieces",
+          "price": 250,
+          "image_url": "assets/images/menu/chicken_tikka.jpg"
+        },
+        {
+          "item_id": "bbq_malai_boti",
+          "name": "Chicken Malai Boti (4 Pcs)",
+          "serving": "4 Pieces",
+          "price": 350,
+          "image_url": "assets/images/menu/malai_boti.jpg"
+        },
+        {
+          "item_id": "bbq_haryali_boti",
+          "name": "Chicken Haryali Thigh Boti",
+          "serving": "Standard",
+          "price": 350,
+          "image_url": "assets/images/menu/haryali_boti.jpg"
+        },
+        {
+          "item_id": "bbq_anari_boti",
+          "name": "Chicken Anari Thigh Boti",
+          "serving": "Standard",
+          "price": 350,
+          "image_url": "assets/images/menu/anari_boti.jpg"
+        },
+        {
+          "item_id": "bbq_chicken_kabab",
+          "name": "Chicken Kabab (1 Pc)",
+          "serving": "1 Piece",
+          "price": 190,
+          "image_url": "assets/images/menu/chicken_kabab.jpg"
+        },
+        {
+          "item_id": "bbq_rashmi_kabab",
+          "name": "Rashmi Kabab (1 Pc)",
+          "serving": "1 Piece",
+          "price": 250,
+          "image_url": "assets/images/menu/rashmi_kabab.jpg"
+        },
+        {
+          "item_id": "bbq_beef_kabab",
+          "name": "Beef Kabab (1 Pc)",
+          "serving": "1 Piece",
+          "price": 200,
+          "image_url": "assets/images/menu/beef_kabab.jpg"
+        },
+        {
+          "item_id": "bbq_chicken_chest",
+          "name": "Chicken Chest Piece",
+          "serving": "Standard",
+          "price": 400,
+          "image_url": "assets/images/menu/chicken_chest.jpg"
+        },
+        {
+          "item_id": "bbq_chicken_leg",
+          "name": "Chicken Leg & Thigh Piece",
+          "serving": "Standard",
+          "price": 400,
+          "image_url": "assets/images/menu/chicken_leg.jpg"
+        },
+        {
+          "item_id": "bbq_masala_kabab",
+          "name": "Masala Kabab (2 Pcs)",
+          "serving": "2 Pieces",
+          "price": 500,
+          "image_url": "assets/images/menu/masala_kabab.jpg"
+        },
+        {
+          "item_id": "bbq_creamy_kabab",
+          "name": "Creamy Kabab (4 Pcs)",
+          "serving": "4 Pieces",
+          "price": 1000,
+          "image_url": "assets/images/menu/creamy_kabab.jpg"
+        }
+      ]
+    },
+    {
+      "category_id": "daal_sabzi",
+      "category_name": "Daal & Sabzi",
+      "icon": "🥬",
+      "color": "#06D6A0",
+      "sort_order": 10,
+      "items": [
+        {
+          "item_id": "daal_ar_special",
+          "name": "AR Special Daal",
+          "serving": "Standard",
+          "price": 380,
+          "image_url": "assets/images/menu/ar_special_daal.jpg"
+        },
+        {
+          "item_id": "daal_chana",
+          "name": "Daal Chana",
+          "serving": "Standard",
+          "price": 280,
+          "image_url": "assets/images/menu/daal_chana.jpg"
+        },
+        {
+          "item_id": "daal_mash",
+          "name": "Daal Mash",
+          "serving": "Standard",
+          "price": 280,
+          "image_url": "assets/images/menu/daal_mash.jpg"
+        },
+        {
+          "item_id": "daal_shahi",
+          "name": "Shahi Daal",
+          "serving": "Standard",
+          "price": 380,
+          "image_url": "assets/images/menu/shahi_daal.jpg"
+        },
+        {
+          "item_id": "sabzi_mix",
+          "name": "Mix Sabzi",
+          "serving": "Standard",
+          "price": 280,
+          "image_url": "assets/images/menu/mix_sabzi.jpg"
+        }
+      ]
+    },
+    {
+      "category_id": "fast_food",
+      "category_name": "Fast Food",
+      "icon": "🍔",
+      "color": "#118AB2",
+      "sort_order": 11,
+      "items": [
+        {
+          "item_id": "burger_premium_zinger",
+          "name": "Premium Chicken Zinger Burger",
+          "serving": "Standard",
+          "price": 390,
+          "image_url": "assets/images/menu/premium_zinger.jpg"
+        },
+        {
+          "item_id": "burger_ar_special_beef",
+          "name": "AR Special Beef Burger",
+          "serving": "Standard",
+          "price": 490,
+          "image_url": "assets/images/menu/ar_special_beef_burger.jpg"
+        },
+        {
+          "item_id": "burger_patty",
+          "name": "Patty Burger",
+          "serving": "Standard",
+          "price": 240,
+          "image_url": "assets/images/menu/patty_burger.jpg"
+        },
+        {
+          "item_id": "burger_chicken_grilled",
+          "name": "Chicken Grilled Burger",
+          "serving": "Standard",
+          "price": 390,
+          "image_url": "assets/images/menu/chicken_grilled_burger.jpg"
+        },
+        {
+          "item_id": "hot_wings",
+          "name": "Hot Wings (6 Pcs)",
+          "serving": "6 Pieces",
+          "price": 290,
+          "image_url": "assets/images/menu/hot_wings.jpg"
+        },
+        {
+          "item_id": "oven_wings",
+          "name": "Oven Baked Wings (6 Pcs)",
+          "serving": "6 Pieces",
+          "price": 390,
+          "image_url": "assets/images/menu/oven_wings.jpg"
+        },
+        {
+          "item_id": "nuggets",
+          "name": "Nuggets (6 Pcs)",
+          "serving": "6 Pieces",
+          "price": 260,
+          "image_url": "assets/images/menu/nuggets.jpg"
+        },
+        {
+          "item_id": "chicken_fingers",
+          "name": "Chicken Finger (6 Pcs)",
+          "serving": "6 Pieces",
+          "price": 260,
+          "image_url": "assets/images/menu/chicken_fingers.jpg"
+        },
+        {
+          "item_id": "french_fries_half",
+          "name": "French Fries Half",
+          "serving": "Half",
+          "price": 170,
+          "image_url": "assets/images/menu/french_fries.jpg"
+        },
+        {
+          "item_id": "french_fries_full",
+          "name": "French Fries Full",
+          "serving": "Full",
+          "price": 340,
+          "image_url": "assets/images/menu/french_fries.jpg"
+        },
+        {
+          "item_id": "loaded_fries_half",
+          "name": "Loaded Fries Half",
+          "serving": "Half",
+          "price": 390,
+          "image_url": "assets/images/menu/loaded_fries.jpg"
+        },
+        {
+          "item_id": "loaded_fries_full",
+          "name": "Loaded Fries Full",
+          "serving": "Full",
+          "price": 680,
+          "image_url": "assets/images/menu/loaded_fries.jpg"
+        },
+        {
+          "item_id": "wrap_ar_special_chicken",
+          "name": "AR Special Chicken Wrap",
+          "serving": "Standard",
+          "price": 650,
+          "image_url": "assets/images/menu/ar_special_chicken_wrap.jpg"
+        },
+        {
+          "item_id": "sandwich_chicken",
+          "name": "Chicken Sandwich",
+          "serving": "Standard",
+          "price": 350,
+          "image_url": "assets/images/menu/chicken_sandwich.jpg"
+        }
+      ]
+    },
+    {
+      "category_id": "chinese_cuisine",
+      "category_name": "Chinese Cousin",
+      "icon": "🍜",
+      "color": "#073B4C",
+      "sort_order": 12,
+      "items": [
+        {
+          "item_id": "chinese_hot_pot_half",
+          "name": "Hot Pot (Winter) Half",
+          "serving": "Half",
+          "price": 2450,
+          "image_url": "assets/images/menu/hot_pot.jpg"
+        },
+        {
+          "item_id": "chinese_hot_pot_full",
+          "name": "Hot Pot (Winter) Full",
+          "serving": "Full",
+          "price": 4980,
+          "image_url": "assets/images/menu/hot_pot.jpg"
+        },
+        {
+          "item_id": "chinese_chowmein_half",
+          "name": "Chicken Chowmein Half",
+          "serving": "Half",
+          "price": 690,
+          "image_url": "assets/images/menu/chicken_chowmein.jpg"
+        },
+        {
+          "item_id": "chinese_chowmein_full",
+          "name": "Chicken Chowmein Full",
+          "serving": "Full",
+          "price": 1330,
+          "image_url": "assets/images/menu/chicken_chowmein.jpg"
+        },
+        {
+          "item_id": "chinese_manchurian",
+          "name": "Chicken Manchurian With Egg Fried Rice",
+          "serving": "Standard",
+          "price": 1650,
+          "image_url": "assets/images/menu/chicken_manchurian.jpg"
+        },
+        {
+          "item_id": "chinese_cashewnut",
+          "name": "Chicken Cashewnut",
+          "serving": "Standard",
+          "price": 1450,
+          "image_url": "assets/images/menu/chicken_cashewnut.jpg"
+        },
+        {
+          "item_id": "chinese_chilly_dry",
+          "name": "Chicken Chilly Dry",
+          "serving": "Standard",
+          "price": 1920,
+          "image_url": "assets/images/menu/chicken_chilly_dry.jpg"
+        },
+        {
+          "item_id": "chinese_kung_pao",
+          "name": "Kung Pao Chicken",
+          "serving": "Standard",
+          "price": 1450,
+          "image_url": "assets/images/menu/kung_pao.jpg"
+        }
+      ]
+    },
+    {
+      "category_id": "noodles",
+      "category_name": "Noodles",
+      "icon": "🍝",
+      "color": "#00B4D8",
+      "sort_order": 13,
+      "items": [
+        {
+          "item_id": "noodles_chicken_soup",
+          "name": "Chicken Noodles Soup",
+          "serving": "Standard",
+          "price": 220,
+          "image_url": "assets/images/menu/chicken_noodles_soup.jpg"
+        },
+        {
+          "item_id": "noodles_chicken",
+          "name": "Chicken Noodles",
+          "serving": "Standard",
+          "price": 200,
+          "image_url": "assets/images/menu/chicken_noodles.jpg"
+        }
+      ]
+    },
+    {
+      "category_id": "raita_salaad",
+      "category_name": "Raita & Salaad",
+      "icon": "🥗",
+      "color": "#F72585",
+      "sort_order": 14,
+      "items": [
+        {
+          "item_id": "raita_mint_zeera",
+          "name": "Mint & Zeera Raita",
+          "serving": "Standard",
+          "price": 70,
+          "image_url": "assets/images/menu/mint_zeera_raita.jpg"
+        },
+        {
+          "item_id": "salaad_fresh",
+          "name": "Fresh Salad",
+          "serving": "Standard",
+          "price": 100,
+          "image_url": "assets/images/menu/fresh_salaad.jpg"
+        },
+        {
+          "item_id": "salaad_kachumar",
+          "name": "Kachumar Salad",
+          "serving": "Standard",
+          "price": 180,
+          "image_url": "assets/images/menu/kachumar_salaad.jpg"
+        }
+      ]
+    },
+    {
+      "category_id": "sweets",
+      "category_name": "Sweets",
+      "icon": "🍰",
+      "color": "#7209B7",
+      "sort_order": 15,
+      "items": [
+        {
+          "item_id": "sweet_shahi_tukry",
+          "name": "Shahi Tukry",
+          "serving": "Standard",
+          "price": 250,
+          "image_url": "assets/images/menu/shahi_tukry.jpg"
+        },
+        {
+          "item_id": "sweet_kheer",
+          "name": "Kissa Khawani Kheer",
+          "serving": "Standard",
+          "price": 200,
+          "image_url": "assets/images/menu/kheer.jpg"
+        }
+      ]
+    },
+    {
+      "category_id": "stuffed_cutlets",
+      "category_name": "AR Stuffed Cutlets",
+      "icon": "🥟",
+      "color": "#3A0CA3",
+      "sort_order": 16,
+      "items": [
+        {
+          "item_id": "cutlet_chicken_creamy",
+          "name": "Chicken Creamy Cutlets",
+          "serving": "Standard",
+          "price": 290,
+          "image_url": "assets/images/menu/creamy_cutlets.jpg"
+        }
+      ]
+    },
+    {
+      "category_id": "ar_shakes",
+      "category_name": "AR Shakes",
+      "icon": "🥤",
+      "color": "#4361EE",
+      "sort_order": 17,
+      "items": [
+        {
+          "item_id": "shake_banana",
+          "name": "Banana Shake",
+          "serving": "Standard",
+          "price": 250,
+          "image_url": "assets/images/menu/banana_shake.jpg"
+        },
+        {
+          "item_id": "shake_mango",
+          "name": "Mango Shake",
+          "serving": "Standard",
+          "price": 250,
+          "image_url": "assets/images/menu/mango_shake.jpg"
+        },
+        {
+          "item_id": "shake_pineapple",
+          "name": "Pineapple Shake",
+          "serving": "Standard",
+          "price": 350,
+          "image_url": "assets/images/menu/pineapple_shake.jpg"
+        },
+        {
+          "item_id": "juice_orange",
+          "name": "Orange Juice",
+          "serving": "Standard",
+          "price": 250,
+          "image_url": "assets/images/menu/orange_juice.jpg"
+        },
+        {
+          "item_id": "juice_carrot",
+          "name": "Carrot Juice",
+          "serving": "Standard",
+          "price": 200,
+          "image_url": "assets/images/menu/carrot_juice.jpg"
+        },
+        {
+          "item_id": "shake_strawberry",
+          "name": "Strawberry Shake",
+          "serving": "Standard",
+          "price": 350,
+          "image_url": "assets/images/menu/strawberry_shake.jpg"
+        },
+        {
+          "item_id": "shake_oreo",
+          "name": "Oreo Shake",
+          "serving": "Standard",
+          "price": 300,
+          "image_url": "assets/images/menu/oreo_shake.jpg"
+        },
+        {
+          "item_id": "shake_ar_special_mix",
+          "name": "AR Special Mix Fruit Shake",
+          "serving": "Standard",
+          "price": 350,
+          "image_url": "assets/images/menu/ar_special_mix_shake.jpg"
+        },
+        {
+          "item_id": "shake_dry_fruit",
+          "name": "Special Dry Fruit Shake",
+          "serving": "Standard",
+          "price": 400,
+          "image_url": "assets/images/menu/dry_fruit_shake.jpg"
+        }
+      ]
+    },
+    {
+      "category_id": "drinks",
+      "category_name": "Drinks",
+      "icon": "🥃",
+      "color": "#4CC9F0",
+      "sort_order": 18,
+      "items": [
+        {
+          "item_id": "drink_mint_margarita",
+          "name": "Mint Margarita",
+          "serving": "Standard",
+          "price": 200,
+          "image_url": "assets/images/menu/mint_margarita.jpg"
+        },
+        {
+          "item_id": "drink_ar_special",
+          "name": "AR Special Drink",
+          "serving": "Standard",
+          "price": 250,
+          "image_url": "assets/images/menu/ar_special_drink.jpg"
+        },
+        {
+          "item_id": "water_0_5l",
+          "name": "Mineral Water 0.5L",
+          "serving": "0.5L",
+          "price": 70,
+          "image_url": "assets/images/menu/water_small.jpg"
+        },
+        {
+          "item_id": "water_1_5l",
+          "name": "Mineral Water 1.5L",
+          "serving": "1.5L",
+          "price": 130,
+          "image_url": "assets/images/menu/water_large.jpg"
+        },
+        {
+          "item_id": "drink_regular",
+          "name": "Regular Drink",
+          "serving": "Standard",
+          "price": 80,
+          "image_url": "assets/images/menu/regular_drink.jpg"
+        },
+        {
+          "item_id": "drink_1_1l",
+          "name": "Cold Drink 1.1L",
+          "serving": "1.1L",
+          "price": 220,
+          "image_url": "assets/images/menu/cold_drink_large.jpg"
+        },
+        {
+          "item_id": "drink_can",
+          "name": "Can (Can Drink)",
+          "serving": "Standard",
+          "price": 150,
+          "image_url": "assets/images/menu/can_drink.jpg"
+        }
+      ]
+    },
+    {
+      "category_id": "steaks",
+      "category_name": "Steaks",
+      "icon": "🥩",
+      "color": "#9B5DE5",
+      "sort_order": 19,
+      "items": [
+        {
+          "item_id": "steak_chicken",
+          "name": "Chicken Steak",
+          "serving": "Standard",
+          "price": 1450,
+          "image_url": "assets/images/menu/chicken_steak.jpg"
+        },
+        {
+          "item_id": "steak_beef",
+          "name": "Beef Steak",
+          "serving": "Standard",
+          "price": 2000,
+          "image_url": "assets/images/menu/beef_steak.jpg"
+        }
+      ]
+    }
+  ]
+}

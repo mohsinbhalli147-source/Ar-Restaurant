@@ -1,0 +1,44 @@
+# Dependencies
+node_modules/
+package-lock.json
+
+# Build outputs
+dist/
+dist_new/
+build/
+*.log
+*.exe
+*.blockmap
+*.asar
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Environment
+*.env
+*.local
+.env.local
+
+# Database
+*.db
+*.sqlite
+*.sqlite3
+
+# Firebase config (sensitive)
+firebase-config.js
+
+# Temporary files
+*.tmp
+*.temp
+
+# Test files
+test-*.js
+verify-*.js
