@@ -1,96 +1,55 @@
 /**
  * Counter Management Service for FOOD DESK
  * Handles counter open/close, daily cash tracking, and order numbering
+ * Storage: electron-store collections (counterSessions, dailyOrderSequence, kotTracking)
  */
 
-const { getDB } = require('./connection');
+const { getData, addItem, updateItem, queryItems } = require('./connection');
+
+function todayStr() {
+  const d = new Date();
+  return new Date(d.getTime() - (d.getTimezoneOffset() * 60000)).toISOString().split('T')[0];
+}
 
 /**
- * Initialize counter management tables
+ * No-op kept for API compatibility (collections are auto-created by store defaults)
  */
 function initializeCounterTables() {
-  try {
-    const db = getDB();
-    
-    // Counter sessions table
-    db.prepare(`
-      CREATE TABLE IF NOT EXISTS counter_sessions (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        session_date DATE NOT NULL,
-        opening_time DATETIME NOT NULL,
-        closing_time DATETIME,
-        opening_cash REAL DEFAULT 0,
-        closing_cash REAL DEFAULT 0,
-        total_sales REAL DEFAULT 0,
-        total_orders INTEGER DEFAULT 0,
-        status TEXT DEFAULT 'open',
-        notes TEXT,
-        created_at DATETIME DEFAULT CURRENT_TIMESTAMP
-      )
-    `).run();
-    
-    // Daily order sequence
-    db.prepare(`
-      CREATE TABLE IF NOT EXISTS daily_order_sequence (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        order_date DATE NOT NULL UNIQUE,
-        last_sequence INTEGER DEFAULT 0,
-        updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
-      )
-    `).run();
-    
-    // KOT (Kitchen Order Ticket) tracking
-    db.prepare(`
-      CREATE TABLE IF NOT EXISTS kot_tracking (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        order_id INTEGER NOT NULL,
-        kot_number INTEGER NOT NULL,
-        kot_date DATE NOT NULL,
-        table_number TEXT,
-        items TEXT,
-        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-        printed BOOLEAN DEFAULT 0,
-        UNIQUE(order_id, kot_number)
-      )
-    `).run();
-    
-    console.log('Counter management tables initialized');
-  } catch (err) {
-    console.error('Counter tables initialization failed:', err);
-    // Don't throw - this is not critical for app startup
-  }
+  console.log('Counter management storage ready');
 }
 
 /**
  * Open counter for the day
  */
 function openCounter(openingCash, notes = '') {
-  const db = getDB();
-  const today = new Date().toISOString().split('T')[0];
-  
   try {
-    // Check if there's already an open session for today
-    const existingSession = db.prepare(`
-      SELECT id FROM counter_sessions 
-      WHERE session_date = ? AND status = 'open'
-    `).get(today);
-    
+    const today = todayStr();
+
+    const existingSession = queryItems('counterSessions',
+      s => s.session_date === today && s.status === 'open')[0];
+
     if (existingSession) {
       return { success: false, message: 'Counter is already open for today', sessionId: existingSession.id };
     }
-    
-    const result = db.prepare(`
-      INSERT INTO counter_sessions (session_date, opening_time, opening_cash, notes, status)
-      VALUES (?, CURRENT_TIMESTAMP, ?, 'open')
-    `).run(today, openingCash, notes);
-    
+
+    const session = addItem('counterSessions', {
+      session_date: today,
+      opening_time: new Date().toISOString(),
+      closing_time: null,
+      opening_cash: Number(openingCash) || 0,
+      closing_cash: 0,
+      total_sales: 0,
+      total_orders: 0,
+      status: 'open',
+      notes: notes || ''
+    });
+
     // Initialize daily order sequence
-    db.prepare(`
-      INSERT OR IGNORE INTO daily_order_sequence (order_date, last_sequence)
-      VALUES (?, 0)
-    `).run(today);
-    
-    return { success: true, sessionId: result.lastInsertRowid, message: 'Counter opened successfully' };
+    if (!getData('dailyOrderSequence').find(s => s.order_date === today)) {
+      addItem('dailyOrderSequence', { order_date: today, last_sequence: 0 });
+    }
+
+    return { success: true, sessionId: session.id, message: 'Counter opened successfully' };
   } catch (err) {
     console.error('Error opening counter:', err);
     return { success: false, error: err.message };
@@ -101,36 +60,31 @@ function openCounter(openingCash, notes = '') {
  * Close counter for the day
  */
 function closeCounter(closingCash, notes = '') {
-  const db = getDB();
-  const today = new Date().toISOString().split('T')[0];
-  
   try {
-    const session = db.prepare(`
-      SELECT id, opening_cash, total_sales FROM counter_sessions 
-      WHERE session_date = ? AND status = 'open'
-    `).get(today);
-    
+    const today = todayStr();
+
+    const session = queryItems('counterSessions',
+      s => s.session_date === today && s.status === 'open')[0];
+
     if (!session) {
       return { success: false, message: 'No open counter session found for today' };
     }
-    
-    const expectedCash = session.opening_cash + session.total_sales;
-    const difference = closingCash - expectedCash;
-    
-    db.prepare(`
-      UPDATE counter_sessions 
-      SET closing_time = CURRENT_TIMESTAMP,
-          closing_cash = ?,
-          notes = ?,
-          status = 'closed'
-      WHERE id = ?
-    `).run(closingCash, notes, session.id);
-    
-    return { 
-      success: true, 
+
+    const expectedCash = (session.opening_cash || 0) + (session.total_sales || 0);
+    const difference = (Number(closingCash) || 0) - expectedCash;
+
+    updateItem('counterSessions', session.id, {
+      closing_time: new Date().toISOString(),
+      closing_cash: Number(closingCash) || 0,
+      notes: notes || session.notes || '',
+      status: 'closed'
+    });
+
+    return {
+      success: true,
       sessionId: session.id,
       expectedCash,
-      actualCash: closingCash,
+      actualCash: Number(closingCash) || 0,
       difference,
       message: 'Counter closed successfully'
     };
@@ -144,19 +98,15 @@ function closeCounter(closingCash, notes = '') {
  * Get current counter session
  */
 function getCurrentSession() {
-  const db = getDB();
-  const today = new Date().toISOString().split('T')[0];
-  
   try {
-    const session = db.prepare(`
-      SELECT * FROM counter_sessions 
-      WHERE session_date = ? AND status = 'open'
-    `).get(today);
-    
+    const today = todayStr();
+    const session = queryItems('counterSessions',
+      s => s.session_date === today && s.status === 'open')[0];
+
     if (!session) {
       return { success: false, message: 'Counter is not open' };
     }
-    
+
     return { success: true, session };
   } catch (err) {
     console.error('Error getting current session:', err);
@@ -168,21 +118,21 @@ function getCurrentSession() {
  * Update session sales when order is completed
  */
 function updateSessionSales(orderAmount) {
-  const db = getDB();
-  const today = new Date().toISOString().split('T')[0];
-  
   try {
-    const result = db.prepare(`
-      UPDATE counter_sessions 
-      SET total_sales = total_sales + ?,
-          total_orders = total_orders + 1
-      WHERE session_date = ? AND status = 'open'
-    `).run(orderAmount, today);
-    
-    if (result.changes === 0) {
-      console.warn('No open session found to update sales');
+    const today = todayStr();
+    const session = queryItems('counterSessions',
+      s => s.session_date === today && s.status === 'open')[0];
+
+    if (!session) {
+      // No open session - not an error, counter feature may be unused
+      return { success: true };
     }
-    
+
+    updateItem('counterSessions', session.id, {
+      total_sales: (session.total_sales || 0) + (Number(orderAmount) || 0),
+      total_orders: (session.total_orders || 0) + 1
+    });
+
     return { success: true };
   } catch (err) {
     console.error('Error updating session sales:', err);
@@ -191,32 +141,21 @@ function updateSessionSales(orderAmount) {
 }
 
 /**
- * Get next daily order number
+ * Get next daily order number (atomic within single process)
  */
 function getNextOrderNumber() {
-  const db = getDB();
-  const today = new Date().toISOString().split('T')[0];
-  
   try {
-    // Initialize sequence if not exists
-    db.prepare(`
-      INSERT OR IGNORE INTO daily_order_sequence (order_date, last_sequence)
-      VALUES (?, 0)
-    `).run(today);
-    
-    // Increment and get next number
-    const result = db.prepare(`
-      UPDATE daily_order_sequence 
-      SET last_sequence = last_sequence + 1,
-          updated_at = CURRENT_TIMESTAMP
-      WHERE order_date = ?
-    `).run(today);
-    
-    const sequence = db.prepare(`
-      SELECT last_sequence FROM daily_order_sequence WHERE order_date = ?
-    `).get(today);
-    
-    return { success: true, orderNumber: sequence.last_sequence };
+    const today = todayStr();
+
+    let seqRow = getData('dailyOrderSequence').find(s => s.order_date === today);
+    if (!seqRow) {
+      seqRow = addItem('dailyOrderSequence', { order_date: today, last_sequence: 0 });
+    }
+
+    const nextSeq = (seqRow.last_sequence || 0) + 1;
+    updateItem('dailyOrderSequence', seqRow.id, { last_sequence: nextSeq });
+
+    return { success: true, orderNumber: nextSeq };
   } catch (err) {
     console.error('Error getting next order number:', err);
     return { success: false, error: err.message };
@@ -227,24 +166,27 @@ function getNextOrderNumber() {
  * Create KOT (Kitchen Order Ticket)
  */
 function createKOT(orderId, tableNumber, items) {
-  const db = getDB();
-  const today = new Date().toISOString().split('T')[0];
-  
   try {
-    // Get next KOT number for this order
-    const existingKOTs = db.prepare(`
-      SELECT COUNT(*) as count FROM kot_tracking 
-      WHERE order_id = ? AND kot_date = ?
-    `).get(orderId, today);
-    
-    const kotNumber = existingKOTs.count + 1;
-    
-    const result = db.prepare(`
-      INSERT INTO kot_tracking (order_id, kot_number, kot_date, table_number, items)
-      VALUES (?, ?, ?, ?, ?)
-    `).run(orderId, kotNumber, today, tableNumber, JSON.stringify(items));
-    
-    return { success: true, kotId: result.lastInsertRowid, kotNumber, kotLabel: `KOT #${kotNumber}` };
+    if (orderId === undefined || orderId === null) {
+      return { success: false, error: 'Order ID is required' };
+    }
+    const today = todayStr();
+
+    const existingCount = queryItems('kotTracking',
+      k => k.order_id == orderId && k.kot_date === today).length;
+
+    const kotNumber = existingCount + 1;
+
+    const kot = addItem('kotTracking', {
+      order_id: orderId,
+      kot_number: kotNumber,
+      kot_date: today,
+      table_number: tableNumber || '',
+      items: JSON.stringify(items || []),
+      printed: 0
+    });
+
+    return { success: true, kotId: kot.id, kotNumber, kotLabel: `KOT #${kotNumber}` };
   } catch (err) {
     console.error('Error creating KOT:', err);
     return { success: false, error: err.message };
@@ -255,13 +197,10 @@ function createKOT(orderId, tableNumber, items) {
  * Get KOTs for an order
  */
 function getOrderKOTs(orderId) {
-  const db = getDB();
-  
   try {
-    const kots = db.prepare(`
-      SELECT * FROM kot_tracking WHERE order_id = ? ORDER BY created_at ASC
-    `).all(orderId);
-    
+    const kots = queryItems('kotTracking', k => k.order_id == orderId)
+      .sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
+
     return { success: true, kots };
   } catch (err) {
     console.error('Error getting order KOTs:', err);
@@ -273,13 +212,8 @@ function getOrderKOTs(orderId) {
  * Mark KOT as printed
  */
 function markKOTPrinted(kotId) {
-  const db = getDB();
-  
   try {
-    db.prepare(`
-      UPDATE kot_tracking SET printed = 1 WHERE id = ?
-    `).run(kotId);
-    
+    updateItem('kotTracking', kotId, { printed: 1 });
     return { success: true };
   } catch (err) {
     console.error('Error marking KOT as printed:', err);
@@ -291,15 +225,14 @@ function markKOTPrinted(kotId) {
  * Get counter session history
  */
 function getSessionHistory(days = 30) {
-  const db = getDB();
-  
   try {
-    const sessions = db.prepare(`
-      SELECT * FROM counter_sessions 
-      WHERE session_date >= date('now', '-' || ? || ' days')
-      ORDER BY session_date DESC
-    `).all(days);
-    
+    const cutoff = new Date();
+    cutoff.setDate(cutoff.getDate() - (Number(days) || 30));
+    const cutoffStr = cutoff.toISOString().split('T')[0];
+
+    const sessions = queryItems('counterSessions', s => s.session_date >= cutoffStr)
+      .sort((a, b) => (b.session_date || '').localeCompare(a.session_date || ''));
+
     return { success: true, sessions };
   } catch (err) {
     console.error('Error getting session history:', err);

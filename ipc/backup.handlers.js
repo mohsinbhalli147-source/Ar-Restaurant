@@ -1,86 +1,100 @@
 /**
- * Backup/Restore IPC Handlers
+ * Backup IPC Handlers
+ * Backs up / restores the electron-store data file (JSON)
  */
-const { getDB, closeDatabase, initDatabase } = require('../database/connection');
-const path = require('path');
+const { dialog } = require('electron');
 const fs = require('fs');
+const path = require('path');
+const { initDatabase, closeDatabase, getStorePath, flushSync } = require('../database/connection');
 
 /**
- * Backup database
+ * Backup data to a user-chosen JSON file
  */
-async function handleBackupDb(event, mainWindow) {
+async function handleBackupData(event) {
   try {
-    if (!mainWindow) {
-      return { success: false, error: 'Main window is required' };
-    }
-    const { dialog } = require('electron');
-    
-    const result = await dialog.showSaveDialog(mainWindow, {
-      defaultPath: `maxro_backup_${Date.now()}.db`,
-      filters: [{ name: 'Database', extensions: ['db'] }]
+    const { filePath } = await dialog.showSaveDialog({
+      title: 'Backup Data',
+      defaultPath: `food_desk_backup_${new Date().toISOString().split('T')[0]}.json`,
+      filters: [{ name: 'JSON Backup', extensions: ['json'] }]
     });
-    
-    if (result.canceled) {
+
+    if (!filePath) {
       return { success: false, error: 'Backup cancelled' };
     }
 
-    const dbPath = path.join(require('electron').app.getPath('userData'), 'maxro_pos.db');
-    
-    if (!fs.existsSync(dbPath)) {
-      return { success: false, error: 'Database file not found' };
+    // Flush any pending in-memory writes first
+    try { flushSync(); } catch (e) { /* non-fatal */ }
+
+    const dataPath = getStorePath();
+    if (!dataPath || !fs.existsSync(dataPath)) {
+      return { success: false, error: 'Data file not found' };
     }
 
-    fs.copyFileSync(dbPath, result.filePath);
-    return { success: true, path: result.filePath };
+    fs.copyFileSync(dataPath, filePath);
+    return { success: true };
 
   } catch (err) {
-    console.error('Backup database error:', err);
-    return { success: false, error: 'Failed to backup database' };
+    console.error('Backup data error:', err);
+    return { success: false, error: 'Failed to backup data' };
   }
 }
 
 /**
- * Restore database
+ * Restore data from a backup file, then restart the app
  */
-async function handleRestoreDb(event, mainWindow, app) {
+async function handleRestoreData(event) {
   try {
-    if (!mainWindow || !app) {
-      return { success: false, error: 'Main window and app are required' };
-    }
-    const { dialog } = require('electron');
-    
-    const result = await dialog.showOpenDialog(mainWindow, {
-      filters: [{ name: 'Database', extensions: ['db'] }]
+    const { filePaths } = await dialog.showOpenDialog({
+      title: 'Restore Data',
+      filters: [{ name: 'JSON Backup', extensions: ['json'] }],
+      properties: ['openFile']
     });
-    
-    if (result.canceled || result.filePaths.length === 0) {
+
+    if (!filePaths || filePaths.length === 0) {
       return { success: false, error: 'Restore cancelled' };
     }
 
-    const dbPath = path.join(app.getPath('userData'), 'maxro_pos.db');
-    
-    // Close existing connection
-    closeDatabase();
-    
-    // Copy the backup file
-    fs.copyFileSync(result.filePaths[0], dbPath);
-    
-    // Reinitialize database
-    const success = initDatabase(app);
-    
-    if (!success) {
-      return { success: false, error: 'Failed to reinitialize database after restore' };
+    // Validate the backup file is parseable JSON
+    let parsed;
+    try {
+      parsed = JSON.parse(fs.readFileSync(filePaths[0], 'utf8'));
+    } catch (e) {
+      return { success: false, error: 'Invalid backup file (not valid JSON)' };
+    }
+    if (!parsed || typeof parsed !== 'object' || (!parsed.orders && !parsed.settings)) {
+      return { success: false, error: 'Invalid backup file (missing data collections)' };
     }
 
-    return { success: true, path: result.filePaths[0] };
+    const dataPath = getStorePath();
+
+    // Keep a safety copy of the current data before overwriting
+    if (fs.existsSync(dataPath)) {
+      const safetyCopy = `${dataPath}.pre-restore-${Date.now()}.bak`;
+      try { flushSync(); } catch (e) { /* non-fatal */ }
+      fs.copyFileSync(dataPath, safetyCopy);
+    }
+
+    // Close storage, replace the data file, then restart so everything reloads
+    closeDatabase();
+    fs.copyFileSync(filePaths[0], dataPath);
+
+    const { app } = require('electron');
+    app.relaunch();
+    app.exit(0);
+
+    return { success: true };
 
   } catch (err) {
-    console.error('Restore database error:', err);
-    return { success: false, error: 'Failed to restore database' };
+    console.error('Restore data error:', err);
+    // Best-effort recovery: reinitialize so the app keeps working
+    try { const { app } = require('electron'); await initDatabase(app); } catch (e) { /* ignore */ }
+    return { success: false, error: 'Failed to restore data' };
   }
 }
 
 module.exports = {
-  handleBackupDb,
-  handleRestoreDb
+  handleBackupData,
+  handleRestoreData,
+  handleBackupDb: handleBackupData,
+  handleRestoreDb: handleRestoreData
 };

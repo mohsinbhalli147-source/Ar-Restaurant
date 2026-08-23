@@ -1,7 +1,14 @@
 /**
  * Customer IPC Handlers
  */
-const { getDB, logAudit } = require('../database/connection');
+const {
+  getData,
+  getItemById,
+  addItem,
+  updateItem,
+  queryItems,
+  logAudit
+} = require('../database/connection');
 const { validateCustomer } = require('../utils/validators');
 
 /**
@@ -9,16 +16,18 @@ const { validateCustomer } = require('../utils/validators');
  */
 function handleGetCustomers(event, search) {
   try {
-    const db = getDB();
-    let customers;
-    
+    let customers = getData('customers');
+
     if (search) {
-      customers = db.prepare("SELECT * FROM customers WHERE name LIKE ? OR phone LIKE ? ORDER BY name")
-        .all(`%${search}%`, `%${search}%`);
-    } else {
-      customers = db.prepare('SELECT * FROM customers ORDER BY name').all();
+      const q = String(search).toLowerCase();
+      customers = customers.filter(c =>
+        (c.name || '').toLowerCase().includes(q) ||
+        (c.phone || '').toLowerCase().includes(q)
+      );
     }
-    
+
+    customers = [...customers].sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+
     return { success: true, data: customers };
 
   } catch (err) {
@@ -28,7 +37,7 @@ function handleGetCustomers(event, search) {
 }
 
 /**
- * Get customer by phone
+ * Get customer by phone (exact match)
  */
 function handleGetCustomerByPhone(event, phone) {
   try {
@@ -36,8 +45,8 @@ function handleGetCustomerByPhone(event, phone) {
       return { success: false, error: 'Phone number is required' };
     }
 
-    const db = getDB();
-    const customer = db.prepare('SELECT * FROM customers WHERE phone=?').get(phone) || null;
+    const normalized = String(phone).trim();
+    const customer = queryItems('customers', c => (c.phone || '').trim() === normalized)[0] || null;
     return { success: true, data: customer };
 
   } catch (err) {
@@ -56,26 +65,32 @@ function handleSaveCustomer(event, data) {
       return { success: false, error: validation.error };
     }
 
-    const db = getDB();
-
     if (data.id) {
-      const existing = db.prepare('SELECT * FROM customers WHERE id = ?').get(data.id);
+      const existing = getItemById('customers', data.id);
       if (!existing) {
         return { success: false, error: 'Customer not found' };
       }
 
-      db.prepare('UPDATE customers SET name=?, phone=?, address=? WHERE id=?')
-        .run(data.name, data.phone, data.address, data.id);
-      
+      updateItem('customers', data.id, {
+        name: data.name,
+        phone: data.phone,
+        address: data.address
+      });
+
       logAudit(null, 'update_customer', 'customers', data.id, existing, data);
       return { success: true, id: data.id };
-    } else {
-      const result = db.prepare('INSERT INTO customers (name, phone, address) VALUES (?, ?, ?)')
-        .run(data.name, data.phone, data.address);
-      
-      logAudit(null, 'create_customer', 'customers', result.lastInsertRowid, null, data);
-      return { success: true, id: result.lastInsertRowid };
     }
+
+    const result = addItem('customers', {
+      name: data.name,
+      phone: data.phone,
+      address: data.address,
+      total_orders: 0,
+      total_spent: 0
+    });
+
+    logAudit(null, 'create_customer', 'customers', result.id, null, data);
+    return { success: true, id: result.id };
 
   } catch (err) {
     console.error('Save customer error:', err);

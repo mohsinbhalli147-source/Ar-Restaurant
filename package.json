@@ -7,8 +7,7 @@
   "scripts": {
     "start": "electron .",
     "build": "electron-builder --win",
-    "electron": "electron",
-    "postinstall": "electron-builder install-app-deps"
+    "electron": "electron"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",
@@ -16,16 +15,14 @@
     "firebase": "^12.15.0"
   },
   "devDependencies": {
-    "@electron/rebuild": "^4.2.0",
     "electron": "^27.3.11",
-    "electron-builder": "^24.13.3",
-    "electron-rebuild": "^3.2.9"
+    "electron-builder": "^24.13.3"
   },
   "build": {
     "appId": "com.fooddesk.pos",
     "productName": "FOOD DESK",
     "directories": {
-      "output": "dist_new"
+      "output": "dist"
     },
     "files": [
       "**/*",

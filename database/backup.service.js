@@ -1,27 +1,31 @@
 /**
  * Backup Service
- * Handles automatic and manual database backups
+ * Handles automatic and manual backups of the electron-store data file
  */
 const fs = require('fs');
 const path = require('path');
+const { getStorePath, flushSync } = require('./simple-storage');
 
 /**
- * Perform a database backup
+ * Perform a data backup
  * @param {Object} app - Electron app instance
  * @param {string} trigger - 'manual', 'daily', or 'on_close'
  */
 function performBackup(app, trigger = 'auto') {
   try {
-    const dbPath = path.join(app.getPath('userData'), 'maxro_pos.db');
-    if (!fs.existsSync(dbPath)) {
-      console.warn('Backup failed: Database file not found.');
+    // Flush pending in-memory writes so the backup is current
+    try { flushSync(); } catch (e) { /* non-fatal */ }
+
+    const dataPath = getStorePath();
+    if (!dataPath || !fs.existsSync(dataPath)) {
+      console.warn('Backup skipped: data file not found at', dataPath);
       return false;
     }
 
     // Determine backup folder path
-    const customBackupDir = 'D:\\MAXRO POS\\Backups';
-    const fallbackBackupDir = path.join(app.getPath('documents'), 'MAXRO POS', 'Backups');
-    
+    const customBackupDir = 'D:\\FOOD DESK\\Backups';
+    const fallbackBackupDir = path.join(app.getPath('documents'), 'FOOD DESK', 'Backups');
+
     let backupDir = customBackupDir;
     try {
       if (!fs.existsSync(backupDir)) {
@@ -36,20 +40,20 @@ function performBackup(app, trigger = 'auto') {
     }
 
     const dateStr = new Date().toISOString().replace(/:/g, '-').split('.')[0];
-    const backupFileName = `maxro_pos_backup_${trigger}_${dateStr}.db`;
+    const backupFileName = `food_desk_backup_${trigger}_${dateStr}.json`;
     const destPath = path.join(backupDir, backupFileName);
 
-    fs.copyFileSync(dbPath, destPath);
-    console.log(`Database backup successful (${trigger}):`, destPath);
-    
+    fs.copyFileSync(dataPath, destPath);
+    console.log(`Data backup successful (${trigger}):`, destPath);
+
     // Clean up old 'auto' or 'on_close' backups if there are more than 30 (retention policy)
     if (trigger !== 'manual') {
       cleanupOldBackups(backupDir);
     }
-    
+
     return true;
   } catch (err) {
-    console.error('Database backup error:', err);
+    console.error('Data backup error:', err);
     return false;
   }
 }
@@ -60,7 +64,7 @@ function performBackup(app, trigger = 'auto') {
 function cleanupOldBackups(backupDir) {
   try {
     const files = fs.readdirSync(backupDir)
-      .filter(f => f.startsWith('maxro_pos_backup_') && f.endsWith('.db'))
+      .filter(f => f.startsWith('food_desk_backup_') && f.endsWith('.json'))
       .map(f => ({ name: f, time: fs.statSync(path.join(backupDir, f)).mtime.getTime() }))
       .sort((a, b) => b.time - a.time); // newest first
 
@@ -77,17 +81,19 @@ function cleanupOldBackups(backupDir) {
 }
 
 /**
- * Schedule daily backups at midnight
+ * Schedule daily backups - checks every hour, runs once per day at 2 AM
  */
 function scheduleDailyBackup(app) {
-  // Check every hour if a backup is needed today
+  let lastBackupDate = null;
   setInterval(() => {
     const now = new Date();
-    // Run backup at 2 AM
-    if (now.getHours() === 2) {
+    const todayStr = now.toISOString().split('T')[0];
+    // Run backup once per day at 2 AM
+    if (now.getHours() === 2 && lastBackupDate !== todayStr) {
+      lastBackupDate = todayStr;
       performBackup(app, 'daily');
     }
-  }, 1000 * 60 * 60); 
+  }, 1000 * 60 * 60);
 }
 
 module.exports = {

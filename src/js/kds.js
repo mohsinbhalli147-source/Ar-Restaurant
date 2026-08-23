@@ -21,8 +21,13 @@ async function loadKDS() {
     const kdsItems = document.getElementById('kds-items');
     if (!kdsItems) return;
     
-    // We only prepare open orders (dine_in, takeaway, delivery)
-    const activeOrders = orders.filter(o => o.status === 'open' || o.status === 'preparing');
+    // Show only open orders that still have items pending for the kitchen.
+    // When every item is marked printed/ready, the card leaves the queue;
+    // if new items are added later, the card comes back automatically.
+    const activeOrders = orders.filter(o =>
+      o.status === 'open' &&
+      (o.items || []).some(item => !item.printed)
+    );
     
     if (activeOrders.length === 0) {
       kdsItems.innerHTML = `

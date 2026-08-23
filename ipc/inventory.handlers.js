@@ -1,7 +1,15 @@
 /**
  * Inventory IPC Handlers
  */
-const { getDB, logAudit } = require('../database/connection');
+const {
+  getData,
+  getItemById,
+  addItem,
+  updateItem,
+  deleteItem,
+  queryItems,
+  logAudit
+} = require('../database/connection');
 const { validateInventory } = require('../utils/validators');
 
 /**
@@ -9,8 +17,8 @@ const { validateInventory } = require('../utils/validators');
  */
 function handleGetInventory() {
   try {
-    const db = getDB();
-    const inventory = db.prepare('SELECT * FROM inventory ORDER BY name').all();
+    const inventory = [...getData('inventory')]
+      .sort((a, b) => (a.name || '').localeCompare(b.name || ''));
     return { success: true, data: inventory };
 
   } catch (err) {
@@ -29,23 +37,31 @@ function handleSaveInventory(event, data) {
       return { success: false, error: validation.error };
     }
 
-    const db = getDB();
-
     if (data.id) {
-      const existing = db.prepare('SELECT * FROM inventory WHERE id = ?').get(data.id);
+      const existing = getItemById('inventory', data.id);
       if (!existing) {
         return { success: false, error: 'Inventory item not found' };
       }
 
-      db.prepare('UPDATE inventory SET name=?, unit=?, quantity=?, min_quantity=?, cost_per_unit=? WHERE id=?')
-        .run(data.name, data.unit, data.quantity, data.min_quantity, data.cost_per_unit, data.id);
-      
+      updateItem('inventory', data.id, {
+        name: data.name,
+        unit: data.unit,
+        quantity: Number(data.quantity) || 0,
+        min_quantity: Number(data.min_quantity) || 0,
+        cost_per_unit: Number(data.cost_per_unit) || 0
+      });
+
       logAudit(null, 'update_inventory', 'inventory', data.id, existing, data);
     } else {
-      const result = db.prepare('INSERT INTO inventory (name, unit, quantity, min_quantity, cost_per_unit) VALUES (?, ?, ?, ?, ?)')
-        .run(data.name, data.unit, data.quantity, data.min_quantity, data.cost_per_unit);
-      
-      logAudit(null, 'create_inventory', 'inventory', result.lastInsertRowid, null, data);
+      const result = addItem('inventory', {
+        name: data.name,
+        unit: data.unit,
+        quantity: Number(data.quantity) || 0,
+        min_quantity: Number(data.min_quantity) || 0,
+        cost_per_unit: Number(data.cost_per_unit) || 0
+      });
+
+      logAudit(null, 'create_inventory', 'inventory', result.id, null, data);
     }
 
     return { success: true };
@@ -65,13 +81,12 @@ function handleDeleteInventory(event, id) {
       return { success: false, error: 'Inventory ID is required' };
     }
 
-    const db = getDB();
-    const existing = db.prepare('SELECT * FROM inventory WHERE id = ?').get(id);
+    const existing = getItemById('inventory', id);
     if (!existing) {
       return { success: false, error: 'Inventory item not found' };
     }
 
-    db.prepare('DELETE FROM inventory WHERE id=?').run(id);
+    deleteItem('inventory', id);
     logAudit(null, 'delete_inventory', 'inventory', id, existing, null);
 
     return { success: true };
@@ -95,11 +110,22 @@ function handleAddStock(event, { id, quantity, notes }) {
       return { success: false, error: 'Quantity must be positive' };
     }
 
-    const db = getDB();
-    db.prepare('UPDATE inventory SET quantity=quantity+? WHERE id=?').run(quantity, id);
-    db.prepare("INSERT INTO inventory_log (inventory_id, type, quantity, notes) VALUES (?, 'add', ?, ?)")
-      .run(id, quantity, notes || '');
-    
+    const existing = getItemById('inventory', id);
+    if (!existing) {
+      return { success: false, error: 'Inventory item not found' };
+    }
+
+    updateItem('inventory', id, {
+      quantity: (existing.quantity || 0) + Number(quantity)
+    });
+
+    addItem('inventoryLog', {
+      inventory_id: id,
+      type: 'add',
+      quantity: Number(quantity),
+      notes: notes || ''
+    });
+
     logAudit(null, 'add_stock', 'inventory', id, null, { quantity, notes });
 
     return { success: true };
@@ -119,10 +145,18 @@ function handleGetRecipes(event, itemId) {
       return { success: false, error: 'Item ID is required' };
     }
 
-    const db = getDB();
-    const recipes = db.prepare('SELECT r.*, i.name as ingredient_name, i.unit FROM recipes r JOIN inventory i ON r.inventory_id=i.id WHERE r.menu_item_id=?')
-      .all(itemId);
-    
+    const inventory = getData('inventory');
+    const inventoryById = new Map(inventory.map(i => [i.id, i]));
+
+    const recipes = queryItems('recipes', r => r.menu_item_id == itemId).map(r => {
+      const inv = inventoryById.get(r.inventory_id);
+      return {
+        ...r,
+        ingredient_name: inv ? inv.name : null,
+        unit: inv ? inv.unit : null
+      };
+    });
+
     return { success: true, data: recipes };
 
   } catch (err) {
@@ -144,15 +178,18 @@ function handleSaveRecipe(event, { item_id, ingredients }) {
       return { success: false, error: 'At least one ingredient is required' };
     }
 
-    const db = getDB();
-    db.prepare('DELETE FROM recipes WHERE menu_item_id=?').run(item_id);
-    
-    const ins = db.prepare('INSERT INTO recipes (menu_item_id, inventory_id, quantity) VALUES (?, ?, ?)');
-    const tx = db.transaction((list) => { 
-      for (const i of list) ins.run(item_id, i.inventory_id, i.quantity); 
-    });
-    tx(ingredients);
-    
+    // Delete existing recipes for this item, then insert the new list
+    queryItems('recipes', r => r.menu_item_id == item_id)
+      .forEach(r => deleteItem('recipes', r.id));
+
+    for (const i of ingredients) {
+      addItem('recipes', {
+        menu_item_id: item_id,
+        inventory_id: i.inventory_id,
+        quantity: Number(i.quantity) || 0
+      });
+    }
+
     logAudit(null, 'save_recipe', 'recipes', item_id, null, { ingredient_count: ingredients.length });
 
     return { success: true };

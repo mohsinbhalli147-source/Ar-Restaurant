@@ -87,7 +87,7 @@ async function loadTableAvailability(sourceLower) {
   
   try {
     const tables = await window.api.getTables();
-    const activeOrders = await window.api.getOrders({ status: 'open' });
+    const activeOrders = window.api.getOpenOrdersSummary ? await window.api.getOpenOrdersSummary() : await window.api.getOrders({ status: 'open' });
     
     const tableOrders = {};
     activeOrders.forEach(order => {
@@ -345,7 +345,7 @@ function onlineOrderStatusBadge(status) {
     return null;
   }
 
-  const order = await window.api.getOrder(createResult);
+  const order = await window.api.getOrder(createResult.id);
   return order;
 }
 

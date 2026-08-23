@@ -10,7 +10,15 @@ const {
   runTransaction,
   push
 } = require('firebase/database');
-const firebaseConfig = require('./firebase-config');
+// firebase-config.js is optional: the app works fully offline without it.
+// Copy firebase-config.example.js -> firebase-config.js and fill in your keys to enable sync.
+let firebaseConfig = null;
+try {
+  const cfg = require('./firebase-config');
+  firebaseConfig = cfg.firebaseConfig || cfg;
+} catch (e) {
+  console.warn('firebase-config.js not found — online/Firebase sync is disabled (offline mode).');
+}
 
 let db = null;
 let ordersRef = null;
@@ -21,6 +29,9 @@ let tablesListenerFn = null;
 function initializeFirebase() {
   try {
     if (db) return true;
+    if (!firebaseConfig || !firebaseConfig.apiKey || !firebaseConfig.databaseURL) {
+      return false; // offline mode
+    }
     const app = initializeApp(firebaseConfig);
     db = getDatabase(app, firebaseConfig.databaseURL);
     console.log('Firebase Realtime Database connected:', firebaseConfig.databaseURL);

@@ -1,78 +1,86 @@
 /**
  * Day Close / Z-Report IPC Handlers
  */
-const { getDB, logAudit } = require('../database/connection');
+const { getData, addItem, updateItem, logAudit } = require('../database/connection');
+
+function computeSummary() {
+  const orders = getData('orders');
+  const expenses = getData('expenses');
+  const orderItems = getData('orderItems');
+
+  // Paid & not yet day-closed orders
+  const paidOpen = orders.filter(o => o.payment_status === 'paid' && !o.is_day_closed);
+
+  const salesTotal = {
+    total: paidOpen.reduce((s, o) => s + (o.total || 0), 0),
+    count: paidOpen.length
+  };
+
+  // Sales by payment method
+  const methodMap = new Map();
+  for (const o of paidOpen) {
+    const m = (o.payment_method || 'cash').toLowerCase();
+    const cur = methodMap.get(m) || { payment_method: m, total: 0, count: 0 };
+    cur.total += o.total || 0;
+    cur.count += 1;
+    methodMap.set(m, cur);
+  }
+  const salesByMethod = Array.from(methodMap.values());
+
+  // Sales by order type
+  const typeMap = new Map();
+  for (const o of paidOpen) {
+    const t = o.order_type || 'takeaway';
+    const cur = typeMap.get(t) || { order_type: t, total: 0, count: 0 };
+    cur.total += o.total || 0;
+    cur.count += 1;
+    typeMap.set(t, cur);
+  }
+  const salesByType = Array.from(typeMap.values());
+
+  // Unpaid / open orders count
+  const unpaidOrders = {
+    count: orders.filter(o => o.payment_status === 'unpaid' && o.status === 'open' && !o.is_day_closed).length
+  };
+
+  // Expenses total (unclosed)
+  const openExpenses = expenses.filter(e => !e.is_day_closed);
+  const expensesTotal = {
+    total: openExpenses.reduce((s, e) => s + (e.amount || 0), 0),
+    count: openExpenses.length
+  };
+
+  // Top items in current session
+  const orderIds = new Set(paidOpen.map(o => o.id));
+  const itemAgg = new Map();
+  for (const item of orderItems) {
+    if (!orderIds.has(item.order_id)) continue;
+    const name = item.item_name || 'Unknown';
+    const cur = itemAgg.get(name) || { item_name: name, qty: 0, revenue: 0 };
+    cur.qty += item.quantity || 0;
+    cur.revenue += item.total_price || 0;
+    itemAgg.set(name, cur);
+  }
+  const topItems = Array.from(itemAgg.values())
+    .sort((a, b) => b.qty - a.qty)
+    .slice(0, 10);
+
+  return { salesTotal, salesByMethod, salesByType, expensesTotal, unpaidOrders, topItems };
+}
 
 /**
  * Get current session summary (all unclosed orders + expenses)
  */
 function handleGetDayCloseSummary() {
   try {
-    const db = getDB();
-
-    // Total sales by payment method (only paid & unclosed)
-    const salesByMethod = db.prepare(`
-      SELECT payment_method, SUM(total) as total, COUNT(*) as count
-      FROM orders
-      WHERE payment_status='paid' AND is_day_closed=0
-      GROUP BY payment_method
-    `).all();
-
-    // Total sales summary
-    const salesTotal = db.prepare(`
-      SELECT SUM(total) as total, COUNT(*) as count
-      FROM orders
-      WHERE payment_status='paid' AND is_day_closed=0
-    `).get();
-
-    // Unpaid / Open orders count
-    const unpaidOrders = db.prepare(`
-      SELECT COUNT(*) as count FROM orders
-      WHERE payment_status='unpaid' AND status='open' AND is_day_closed=0
-    `).get();
-
-    // Sales by type
-    const salesByType = db.prepare(`
-      SELECT order_type, SUM(total) as total, COUNT(*) as count
-      FROM orders
-      WHERE payment_status='paid' AND is_day_closed=0
-      GROUP BY order_type
-    `).all();
-
-    // Expenses total (unclosed)
-    const expensesTotal = db.prepare(`
-      SELECT SUM(amount) as total, COUNT(*) as count
-      FROM expenses
-      WHERE is_day_closed=0
-    `).get();
-
-    // Top items in current session
-    const topItems = db.prepare(`
-      SELECT oi.item_name, SUM(oi.quantity) as qty, SUM(oi.total_price) as revenue
-      FROM order_items oi
-      JOIN orders o ON oi.order_id = o.id
-      WHERE o.payment_status='paid' AND o.is_day_closed=0
-      GROUP BY oi.item_name
-      ORDER BY qty DESC
-      LIMIT 10
-    `).all();
-
-    // Previous day closings list
-    const history = db.prepare(`
-      SELECT * FROM day_closing ORDER BY closed_at DESC LIMIT 10
-    `).all();
+    const summary = computeSummary();
+    const history = [...getData('dayClosing')]
+      .sort((a, b) => new Date(b.closed_at) - new Date(a.closed_at))
+      .slice(0, 10);
 
     return {
       success: true,
-      data: {
-        salesTotal,
-        salesByMethod,
-        salesByType,
-        expensesTotal,
-        unpaidOrders,
-        topItems,
-        history
-      }
+      data: { ...summary, history }
     };
   } catch (err) {
     console.error('Get day close summary error:', err);
@@ -89,64 +97,50 @@ function handleProcessDayClose(event, data) {
       return { success: false, error: 'Data is required' };
     }
     const { closed_by, notes } = data;
-    const db = getDB();
 
-    // Gather final summary before closing
-    const salesTotal = db.prepare(`
-      SELECT SUM(total) as total, COUNT(*) as count
-      FROM orders
-      WHERE payment_status='paid' AND is_day_closed=0
-    `).get();
+    const summary = computeSummary();
+    const totalSales = summary.salesTotal.total || 0;
+    const totalExpenses = summary.expensesTotal.total || 0;
+    const cashSales = summary.salesByMethod.find(m => m.payment_method === 'cash');
+    const netCash = (cashSales ? cashSales.total : 0) - totalExpenses;
 
-    const expensesTotal = db.prepare(`
-      SELECT SUM(amount) as total FROM expenses WHERE is_day_closed=0
-    `).get();
-
-    const cashSales = db.prepare(`
-      SELECT SUM(total) as total FROM orders
-      WHERE payment_method='cash' AND payment_status='paid' AND is_day_closed=0
-    `).get();
-
-    const totalSales = salesTotal.total || 0;
-    const totalExpenses = expensesTotal.total || 0;
-    const netCash = (cashSales.total || 0) - totalExpenses;
-
-    // Insert into day_closing history
-    const result = db.prepare(`
-      INSERT INTO day_closing (
-        total_sales, total_orders, total_expenses, net_cash, closed_by, notes
-      ) VALUES (?, ?, ?, ?, ?, ?)
-    `).run(totalSales, salesTotal.count || 0, totalExpenses, netCash, closed_by || 'Admin', notes || '');
-
-    const closingId = result.lastInsertRowid;
+    // Insert into day closing history
+    const closing = addItem('dayClosing', {
+      total_sales: totalSales,
+      total_orders: summary.salesTotal.count || 0,
+      total_expenses: totalExpenses,
+      net_cash: netCash,
+      closed_by: closed_by || 'Admin',
+      notes: notes || '',
+      closed_at: new Date().toISOString()
+    });
 
     // Mark all paid orders as day-closed
-    db.prepare(`
-      UPDATE orders SET is_day_closed=1 WHERE payment_status='paid' AND is_day_closed=0
-    `).run();
-
-    // Mark cancelled orders as closed too
-    db.prepare(`
-      UPDATE orders SET is_day_closed=1 WHERE status='cancelled' AND is_day_closed=0
-    `).run();
+    for (const o of getData('orders')) {
+      if ((o.payment_status === 'paid' || o.status === 'cancelled') && !o.is_day_closed) {
+        updateItem('orders', o.id, { is_day_closed: 1 });
+      }
+    }
 
     // Mark all expenses as day-closed
-    db.prepare(`
-      UPDATE expenses SET is_day_closed=1 WHERE is_day_closed=0
-    `).run();
+    for (const e of getData('expenses')) {
+      if (!e.is_day_closed) {
+        updateItem('expenses', e.id, { is_day_closed: 1 });
+      }
+    }
 
-    logAudit(null, 'day_close', 'day_closing', closingId, null, {
+    logAudit(null, 'day_close', 'dayClosing', closing.id, null, {
       total_sales: totalSales,
-      total_orders: salesTotal.count || 0,
+      total_orders: summary.salesTotal.count || 0,
       total_expenses: totalExpenses
     });
 
     return {
       success: true,
       data: {
-        closing_id: closingId,
+        closing_id: closing.id,
         total_sales: totalSales,
-        total_orders: salesTotal.count || 0,
+        total_orders: summary.salesTotal.count || 0,
         total_expenses: totalExpenses,
         net_cash: netCash
       }
@@ -162,10 +156,9 @@ function handleProcessDayClose(event, data) {
  */
 function handleGetDayCloseHistory() {
   try {
-    const db = getDB();
-    const history = db.prepare(`
-      SELECT * FROM day_closing ORDER BY closed_at DESC LIMIT 30
-    `).all();
+    const history = [...getData('dayClosing')]
+      .sort((a, b) => new Date(b.closed_at) - new Date(a.closed_at))
+      .slice(0, 30);
     return { success: true, data: history };
   } catch (err) {
     return { success: false, error: 'Failed to get history' };

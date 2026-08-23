@@ -13,6 +13,7 @@ const {
 } = require('./ipc/auth.handlers');
 const {
   handleGetOrders,
+  handleGetOpenOrdersSummary,
   handleGetOrder,
   handleCreateOrder,
   handleAddOrderItems,
@@ -181,10 +182,10 @@ app.whenReady().then(async () => {
       console.log('Continuing without storage functionality');
     }
     
-    // Initialize counter management tables (skip with new storage system)
+    // Initialize counter management storage
     try {
-      // Counter service needs to be adapted for simple storage
-      console.log('Counter management initialization skipped with new storage system');
+      const { initializeCounterTables } = require('./database/counter.service');
+      initializeCounterTables();
     } catch (err) {
       console.error('Counter initialization failed:', err);
       // Continue anyway - this is not critical
@@ -213,6 +214,12 @@ app.whenReady().then(async () => {
  * Handle window close
  */
 app.on('window-all-closed', () => {
+  try {
+    const { flushSync } = require('./database/simple-storage');
+    flushSync(); // persist pending debounced writes before backup/quit
+  } catch (e) {
+    console.warn('Flush on close failed:', e);
+  }
   try {
     const { performBackup } = require('./database/backup.service');
     performBackup(app, 'on_close');
@@ -294,6 +301,10 @@ function registerIPCHandlers() {
     // ========== ORDERS ==========
     ipcMain.handle('get-orders', (event, filters) => {
       return handleGetOrders(event, filters);
+    });
+
+    ipcMain.handle('get-open-orders-summary', (event) => {
+      return handleGetOpenOrdersSummary(event);
     });
 
     ipcMain.handle('get-order', (event, id) => {

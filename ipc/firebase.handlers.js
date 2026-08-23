@@ -31,7 +31,7 @@ const {
   getRealtimeStats,
   listenToRealtimeStats
 } = require('../firebase-service');
-const { getDB } = require('../database/connection');
+const { getData, addItem, updateItem, queryItems } = require('../database/connection');
 
 let orderListener = null;
 let tableListener = null;
@@ -42,27 +42,19 @@ let posOrderListener = null;
  */
 function saveFirebaseOrderToLocal(order) {
   try {
-    const db = getDB();
-    
     // Check if order already exists
-    const existing = db.prepare("SELECT id FROM orders WHERE firebase_order_id = ?").get(order.id);
+    const existing = queryItems('orders', o => o.firebase_order_id === order.id)[0];
     if (existing) {
       // Update existing order
-      db.prepare(`
-        UPDATE orders 
-        SET status = ?, payment_status = ?, total = ?, subtotal = ?
-        WHERE firebase_order_id = ?
-      `).run(
-        order.status === 'delivered' ? 'closed' : order.status,
-        order.status === 'delivered' ? 'paid' : 'unpaid',
-        order.totalAmount || order.total || 0,
-        order.subtotal || order.totalAmount || order.total || 0,
-        order.id
-      );
+      updateItem('orders', existing.id, {
+        status: order.status === 'delivered' ? 'closed' : order.status,
+        payment_status: order.status === 'delivered' ? 'paid' : 'unpaid',
+        total: order.totalAmount || order.total || 0,
+        subtotal: order.subtotal || order.totalAmount || order.total || 0
+      });
       // If order is delivered/closed and has a table, unlock the table using Firebase transaction
       if (order.status === 'delivered' && order.tableNum) {
-        const tableId = parseInt(order.tableNum);
-        db.prepare("UPDATE tables SET status='available' WHERE id=?").run(tableId);
+        updateItem('tables', parseInt(order.tableNum), { status: 'available' });
         try {
           unlockTableWithTransaction(order.tableNum.toString()).catch(e => console.error(e));
         } catch (err) {
@@ -71,46 +63,44 @@ function saveFirebaseOrderToLocal(order) {
       }
       return { id: existing.id, isNew: false };
     }
-    
+
     // Generate order number for Firebase orders
     const now = new Date();
     const prefix = `FB${now.getFullYear()}${String(now.getMonth()+1).padStart(2,'0')}${String(now.getDate()).padStart(2,'0')}`;
-    const last = db.prepare("SELECT order_number FROM orders WHERE order_number LIKE ? ORDER BY id DESC LIMIT 1").get(`${prefix}%`);
-    const seq = last ? parseInt(last.order_number.substring(10)) + 1 : 1;
-    const orderNumber = `${prefix}${String(seq).padStart(4, '0')}`;
-    
+    const maxSeq = getData('orders').reduce((max, o) => {
+      if (o.order_number && o.order_number.startsWith(prefix)) {
+        const seq = parseInt(o.order_number.substring(prefix.length), 10);
+        return isNaN(seq) ? max : Math.max(max, seq);
+      }
+      return max;
+    }, 0);
+    const orderNumber = `${prefix}${String(maxSeq + 1).padStart(4, '0')}`;
+
     // Insert new order
-    const result = db.prepare(`
-      INSERT INTO orders (
-        order_number, order_type, source, firebase_order_id,
-        customer_name, customer_phone, customer_address,
-        status, payment_status, payment_method,
-        subtotal, total, notes, created_at, table_id
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `).run(
-      orderNumber,
-      order.orderType === 'Dine-in' ? 'dine_in' : (order.source === 'android' ? 'delivery' : 'takeaway'),
-      order.source || 'web',
-      order.id,
-      order.customerName || '',
-      order.customerPhone || '',
-      order.customerAddress || '',
-      order.status === 'delivered' ? 'closed' : order.status,
-      order.status === 'delivered' ? 'paid' : 'unpaid',
-      order.paymentMethod || 'online',
-      order.subtotal || order.totalAmount || order.total || 0,
-      order.totalAmount || order.total || 0,
-      order.deliveryInstructions || order.notes || '',
-      order.createdAt || new Date().toISOString(),
-      order.tableNum ? parseInt(order.tableNum) : null
-    );
-    
+    const newOrder = addItem('orders', {
+      order_number: orderNumber,
+      order_type: order.orderType === 'Dine-in' ? 'dine_in' : (order.source === 'android' ? 'delivery' : 'takeaway'),
+      source: order.source || 'web',
+      firebase_order_id: order.id,
+      customer_name: order.customerName || '',
+      customer_phone: order.customerPhone || '',
+      customer_address: order.customerAddress || '',
+      status: order.status === 'delivered' ? 'closed' : (order.status || 'open'),
+      payment_status: order.status === 'delivered' ? 'paid' : 'unpaid',
+      payment_method: order.paymentMethod || 'online',
+      subtotal: order.subtotal || order.totalAmount || order.total || 0,
+      total: order.totalAmount || order.total || 0,
+      notes: order.deliveryInstructions || order.notes || '',
+      created_at: order.createdAt || new Date().toISOString(),
+      table_id: order.tableNum ? parseInt(order.tableNum) : null,
+      is_day_closed: 0
+    });
+
     // Lock table for Dine-In orders when created using Firebase transaction
     if (order.orderType && order.orderType.toLowerCase() === 'dine-in' && order.tableNum) {
-      const tableId = parseInt(order.tableNum);
-      db.prepare("UPDATE tables SET status='occupied' WHERE id=?").run(tableId);
+      updateItem('tables', parseInt(order.tableNum), { status: 'occupied' });
       try {
-        lockTableWithTransaction(order.tableNum.toString(), result.lastInsertRowid).catch(e => console.error(e));
+        lockTableWithTransaction(order.tableNum.toString(), newOrder.id).catch(e => console.error(e));
       } catch (err) {
         console.error('Error syncing table lock to Firebase:', err);
       }
@@ -118,44 +108,45 @@ function saveFirebaseOrderToLocal(order) {
 
     // If this is a new order that's delivered immediately, unlock table using Firebase transaction
     if (order.status === 'delivered' && order.tableNum) {
-      const tableId = parseInt(order.tableNum);
-      db.prepare("UPDATE tables SET status='available' WHERE id=?").run(tableId);
+      updateItem('tables', parseInt(order.tableNum), { status: 'available' });
       try {
         unlockTableWithTransaction(order.tableNum.toString()).catch(e => console.error(e));
       } catch (err) {
         console.error('Error syncing table unlock to Firebase:', err);
       }
     }
-    
-    const orderId = result.lastInsertRowid;
+
     // Insert order items
     if (order.items && order.items.length > 0) {
-      const ins = db.prepare(`
-        INSERT INTO order_items (order_id, item_name, unit_price, quantity, total_price, notes, extras, extras_price)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-      `);
       order.items.forEach(item => {
-        ins.run(
-          orderId,
-          item.name || item.itemName || 'Unknown',
-          item.price || 0,
-          item.quantity || item.qty || 1,
-          (item.price || 0) * (item.quantity || item.qty || 1),
-          // Store size as part of notes (if any)
-          item.size ? `Size: ${item.size}` : '',
-          // Preserve extras information
-          JSON.stringify(item.extras || []),
-          // Extras price if provided, else 0
-          item.extras_price || 0
-        );
+        const qty = item.quantity || item.qty || 1;
+        const price = item.price || 0;
+        const extrasPrice = item.extras_price || 0;
+        addItem('orderItems', {
+          order_id: newOrder.id,
+          item_id: null,
+          item_name: item.name || item.itemName || 'Unknown',
+          size_name: item.size || null,
+          unit_price: price,
+          quantity: qty,
+          extras: JSON.stringify(item.extras || []),
+          extras_price: extrasPrice,
+          total_price: (price + extrasPrice) * qty,
+          notes: item.size ? `Size: ${item.size}` : '',
+          printed: 0
+        });
       });
     }
-    
-    return { id: orderId, isNew: true };
+
+    return { id: newOrder.id, isNew: true };
   } catch (err) {
     console.error('Error saving Firebase order to local DB:', err);
     return null;
   }
+}
+
+function isOfflineError(error) {
+  return /not initialized/i.test(error && error.message || '');
 }
 
 /**
@@ -166,6 +157,7 @@ async function handleGetFirebaseOrders(event) {
     const orders = await getFirebaseOrders();
     return { success: true, data: orders };
   } catch (error) {
+    if (isOfflineError(error)) return { success: true, data: [] };
     console.error('Error getting Firebase orders:', error);
     return { success: false, error: error.message };
   }
@@ -179,7 +171,7 @@ async function handleGetWebOrders(event) {
     const orders = await getOrdersBySource('web');
     return { success: true, data: orders };
   } catch (error) {
-    console.error('Error getting web orders:', error);
+    if (isOfflineError(error)) return { success: true, data: [] };    console.error('Error getting web orders:', error);
     return { success: false, error: error.message };
   }
 }
@@ -192,7 +184,7 @@ async function handleGetAndroidOrders(event) {
     const orders = await getOrdersBySource('android');
     return { success: true, data: orders };
   } catch (error) {
-    console.error('Error getting android orders:', error);
+    if (isOfflineError(error)) return { success: true, data: [] };    console.error('Error getting android orders:', error);
     return { success: false, error: error.message };
   }
 }
@@ -300,6 +292,7 @@ function handleStartOrderListener(event) {
     
     return { success: true };
   } catch (error) {
+    if (isOfflineError(error)) return { success: true, offline: true };
     console.error('Error starting order listener:', error);
     return { success: false, error: error.message };
   }
@@ -329,7 +322,7 @@ async function handleGetFirebaseTables(event) {
     const tables = await getFirebaseTables();
     return { success: true, data: tables };
   } catch (error) {
-    console.error('Error getting Firebase tables:', error);
+    if (isOfflineError(error)) return { success: true, data: [] };    console.error('Error getting Firebase tables:', error);
     return { success: false, error: error.message };
   }
 }
@@ -377,6 +370,7 @@ function handleStartTableListener(event) {
     
     return { success: true };
   } catch (error) {
+    if (isOfflineError(error)) return { success: true, offline: true };
     console.error('Error starting table listener:', error);
     return { success: false, error: error.message };
   }
@@ -403,9 +397,8 @@ function handleStopTableListener() {
  */
 function handleIsEventProcessed(event, eventId) {
   try {
-    const db = getDB();
-    const row = db.prepare('SELECT 1 FROM processed_events WHERE event_id = ?').get(eventId);
-    return { success: true, data: !!row };
+    const found = getData('processedEvents').some(e => e.event_id === eventId);
+    return { success: true, data: found };
   } catch (error) {
     console.error('Error checking if event is processed:', error);
     return { success: false, error: error.message };
@@ -417,8 +410,10 @@ function handleIsEventProcessed(event, eventId) {
  */
 function handleMarkEventProcessed(event, eventId) {
   try {
-    const db = getDB();
-    db.prepare('INSERT OR IGNORE INTO processed_events (event_id) VALUES (?)').run(eventId);
+    const events = getData('processedEvents');
+    if (!events.some(e => e.event_id === eventId)) {
+      addItem('processedEvents', { event_id: eventId, processed_at: new Date().toISOString() });
+    }
     return { success: true };
   } catch (error) {
     console.error('Error marking event as processed:', error);
@@ -436,7 +431,7 @@ async function handleGetPOSOrders(event) {
     const orders = await getPOSOrders();
     return { success: true, data: orders };
   } catch (error) {
-    console.error('Error getting POS orders:', error);
+    if (isOfflineError(error)) return { success: true, data: [] };    console.error('Error getting POS orders:', error);
     return { success: false, error: error.message };
   }
 }
@@ -507,6 +502,7 @@ function handleStartPOSOrderListener(event) {
     
     return { success: true };
   } catch (error) {
+    if (isOfflineError(error)) return { success: true, offline: true };
     console.error('Error starting POS order listener:', error);
     return { success: false, error: error.message };
   }
@@ -538,7 +534,7 @@ async function handleGetFirebaseMenuItems(event) {
     const items = await getMenuItems();
     return { success: true, data: items };
   } catch (error) {
-    console.error('Error getting Firebase menu items:', error);
+    if (isOfflineError(error)) return { success: true, data: [] };    console.error('Error getting Firebase menu items:', error);
     return { success: false, error: error.message };
   }
 }
@@ -551,7 +547,7 @@ async function handleGetFirebaseCategories(event) {
     const categories = await getCategories();
     return { success: true, data: categories };
   } catch (error) {
-    console.error('Error getting Firebase categories:', error);
+    if (isOfflineError(error)) return { success: true, data: [] };    console.error('Error getting Firebase categories:', error);
     return { success: false, error: error.message };
   }
 }
@@ -561,17 +557,26 @@ async function handleGetFirebaseCategories(event) {
  */
 async function handleSyncMenuItems(event) {
   try {
-    const db = getDB();
-    const allMenuItems = db.prepare('SELECT m.*, c.name as category_name FROM menu_items m LEFT JOIN categories c ON m.category_id = c.id ORDER BY c.sort_order, m.name').all();
-    const getSizes = db.prepare('SELECT * FROM item_sizes WHERE item_id = ?');
-    const getExtras = db.prepare('SELECT * FROM item_extras WHERE item_id = ?');
-    
-    const menuItemsWithDetails = allMenuItems.map(item => ({
-      ...item,
-      sizes: getSizes.all(item.id),
-      extras: getExtras.all(item.id)
-    }));
-    
+    const allMenuItems = getData('menuItems');
+    const categories = getData('categories');
+    const itemSizes = getData('itemSizes');
+    const itemExtras = getData('itemExtras');
+    const categoriesById = new Map(categories.map(c => [c.id, c]));
+
+    const menuItemsWithDetails = allMenuItems
+      .map(item => {
+        const cat = categoriesById.get(item.category_id);
+        return {
+          ...item,
+          category_name: cat ? cat.name : null,
+          _sortOrder: cat ? (cat.sort_order || 0) : 0,
+          sizes: itemSizes.filter(s => s.item_id == item.id),
+          extras: itemExtras.filter(e => e.item_id == item.id)
+        };
+      })
+      .sort((a, b) => (a._sortOrder - b._sortOrder) || (a.name || '').localeCompare(b.name || ''))
+      .map(({ _sortOrder, ...item }) => item);
+
     await syncMenuItems(menuItemsWithDetails);
     return { success: true };
   } catch (error) {
@@ -585,8 +590,8 @@ async function handleSyncMenuItems(event) {
  */
 async function handleSyncCategories(event) {
   try {
-    const db = getDB();
-    const allCategories = db.prepare('SELECT * FROM categories ORDER BY sort_order').all();
+    const allCategories = [...getData('categories')]
+      .sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0));
     await syncCategories(allCategories);
     return { success: true };
   } catch (error) {
@@ -631,7 +636,7 @@ async function handleGetDailyReport(event, date) {
     const report = await getDailyReport(date);
     return { success: true, data: report };
   } catch (error) {
-    console.error('Error getting daily report from Firebase:', error);
+    if (isOfflineError(error)) return { success: true, data: null };    console.error('Error getting daily report from Firebase:', error);
     return { success: false, error: error.message };
   }
 }
@@ -644,7 +649,7 @@ async function handleGetMonthlyReport(event, month) {
     const report = await getMonthlyReport(month);
     return { success: true, data: report };
   } catch (error) {
-    console.error('Error getting monthly report from Firebase:', error);
+    if (isOfflineError(error)) return { success: true, data: null };    console.error('Error getting monthly report from Firebase:', error);
     return { success: false, error: error.message };
   }
 }
@@ -670,7 +675,7 @@ async function handleGetRealtimeStats(event) {
     const stats = await getRealtimeStats();
     return { success: true, data: stats };
   } catch (error) {
-    console.error('Error getting realtime stats from Firebase:', error);
+    if (isOfflineError(error)) return { success: true, data: null };    console.error('Error getting realtime stats from Firebase:', error);
     return { success: false, error: error.message };
   }
 }

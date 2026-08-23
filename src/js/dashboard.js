@@ -272,7 +272,8 @@ function drawRevenueChart(hourlyData, currentHour) {
   const canvas = document.getElementById('revenue-chart');
   if (!canvas) return;
 
-  const isDark = document.body.classList.contains('dark');
+  // Dark theme is the default; light theme adds 'light-theme' class to body
+  const isDark = !document.body.classList.contains('light-theme');
   const accentColor = '#FF6B35';
   const gridColor = isDark ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.06)';
   const textColor = isDark ? 'rgba(255,255,255,0.4)' : 'rgba(0,0,0,0.35)';

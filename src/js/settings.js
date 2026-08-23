@@ -144,12 +144,17 @@ async function saveSettingsForm() {
 }
 
 async function doBackup() {
-  const btn = event?.target;
+  const btn = (typeof event !== 'undefined') ? event.target : null;
   if (btn) { btn.disabled = true; btn.textContent = '⏳ Saving...'; }
-  const res = await window.api.backupDb();
-  if (btn) { btn.disabled = false; btn.textContent = '⬆️ Backup Database'; }
-  if (res.success) toast('Backup saved successfully', 'success');
-  else toast('Backup cancelled or failed', 'info');
+  try {
+    const res = await window.api.backupDb();
+    if (res.success) toast('Backup saved successfully', 'success');
+    else toast('Backup cancelled or failed', 'info');
+  } catch (err) {
+    toast('Backup failed: ' + (err.message || err), 'error');
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = '⬆️ Backup Database'; }
+  }
 }
 
 async function doRestore() {

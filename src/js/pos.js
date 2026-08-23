@@ -20,10 +20,41 @@ window.POS = {
 // Global variable to hold pending web/android order
 let pendingOnlineOrder = null;
 
+// ── Renderer caches: instant repeat access (stale-while-revalidate) ──
+let _tablesCache = null;
+let _tablesCacheTime = 0;
+let _openOrdersCache = null;
+let _openOrdersCacheTime = 0;
+const TABLE_CACHE_MS = 3000;
+const OPEN_ORDERS_CACHE_MS = 2000;
+
+async function ensureTablesCache() {
+  const now = Date.now();
+  if (_tablesCache && (now - _tablesCacheTime) < TABLE_CACHE_MS) return _tablesCache;
+  const tables = await window.api.getTables();
+  _tablesCache = tables || [];
+  _tablesCacheTime = now;
+  return _tablesCache;
+}
+
+async function ensureOpenOrdersCache() {
+  const now = Date.now();
+  if (_openOrdersCache && (now - _openOrdersCacheTime) < OPEN_ORDERS_CACHE_MS) return _openOrdersCache;
+  const orders = window.api.getOpenOrdersSummary ? await window.api.getOpenOrdersSummary() : [];
+  _openOrdersCache = orders || [];
+  _openOrdersCacheTime = now;
+  return _openOrdersCache;
+}
+
+function invalidateTableOrderCache() {
+  _tablesCache = null;
+  _openOrdersCache = null;
+}
+
 // Function to start a new order from web/android with pre-filled data
 async function startNewOrderFromWebAndroid(orderData) {
   pendingOnlineOrder = orderData;
-  const tables = await window.api.getTables();
+  const tables = await ensureTablesCache();
   POS.tables = tables;
 
   const tableOptions = tables.filter(t => t.status === 'available').map(t => 
@@ -327,7 +358,7 @@ function hideCategoriesAfterOrder() {
 }
 
 async function loadTables() {
-  const tables = await window.api.getTables();
+  const tables = await ensureTablesCache();
   POS.tables = tables;
   renderTablesGrid();
 }
@@ -336,7 +367,7 @@ async function renderTablesGrid() {
   const el = document.getElementById('pos-tables-grid');
   if (!el) return;
 
-  const activeOrders = window.api.getOrders ? await window.api.getOrders({ status: 'open' }) : [];
+  const activeOrders = await ensureOpenOrdersCache();
   const tableOrders = {};
   activeOrders.forEach(order => {
     if (order.table_id) {
@@ -431,6 +462,7 @@ async function createOrderForSelectedTable() {
   });
 
   if (result.success) {
+    invalidateTableOrderCache();
     POS.currentOrder = {
       id: result.id,
       order_number: result.order_number,
@@ -490,6 +522,7 @@ async function createOrderFromHeader() {
   });
 
   if (result.success) {
+    invalidateTableOrderCache();
     POS.currentOrder = {
       id: result.id,
       order_number: result.order_number,
@@ -593,21 +626,22 @@ async function selectPOSOrderType(type) {
   if (type === 'dine_in') {
     POS.flowStep = 'table';
     closeModal();
-    await renderTableSelectionModal();
+    // Prefetch in background so modal renders instantly
+    renderTableSelectionModal();
   } else {
     POS.flowStep = 'categories';
     POS.selectedCategoryId = null;
     closeModal();
-    await showCustomerInfoModal();
+    showCustomerInfoModal();
   }
 }
 
 async function renderTableSelectionModal() {
-  const tables = await window.api.getTables();
+  const tables = await ensureTablesCache();
   POS.tables = tables;
-  
+
   // Get active orders for each table to show status
-  const activeOrders = window.api.getOrders ? await window.api.getOrders({ status: 'open' }) : [];
+  const activeOrders = await ensureOpenOrdersCache();
   const tableOrders = {};
   activeOrders.forEach(order => {
     if (order.table_id) {
@@ -678,13 +712,14 @@ async function selectTable(tableId) {
   if (!table) return;
   
   // Check if table has active order
-  const activeOrders = window.api.getOrders ? await window.api.getOrders({ status: 'open' }) : [];
+  const activeOrders = await ensureOpenOrdersCache();
   const tableOrder = activeOrders.find(o => o.table_id === tableId && o.status !== 'closed' && o.status !== 'cancelled');
   
   if (tableOrder) {
-    // Load existing order
-    POS.currentOrder = tableOrder;
-    POS.cart = tableOrder.items || [];
+    // Load existing order with full items (summary has no items)
+    const fullOrder = window.api.getOrder ? await window.api.getOrder(tableOrder.id) : tableOrder;
+    POS.currentOrder = fullOrder;
+    POS.cart = fullOrder.items || [];
     POS.tableId = tableId;
     POS.flowStep = 'categories';
     showCategoriesAfterOrder();
@@ -708,6 +743,7 @@ async function startNewOrderForTable(tableId) {
   });
   
   if (result.success) {
+    invalidateTableOrderCache();
     POS.currentOrder = { 
       id: result.id, 
       order_number: result.order_number, 
@@ -717,10 +753,18 @@ async function startNewOrderForTable(tableId) {
     };
     POS.cart = [];
     POS.flowStep = 'categories';
+
+    // Ensure menu data is ready so items show instantly after order creation
+    if (!POS.categories || POS.categories.length === 0) {
+      await refreshPOSData();
+    }
+
     renderCart();
     renderCategories();
     renderItems(); // Ensure items are rendered too
     toast(`Order created for ${table.name}`, 'success');
+  } else {
+    toast(result.error || 'Failed to create order', 'error');
   }
 }
 
@@ -1171,7 +1215,7 @@ function renderCart() {
     cartEl.innerHTML = `<div class="cart-empty"><span style="font-size:30px">🛒</span><span style="font-size:13px">Add items from menu</span></div>`;
   } else {
     cartEl.innerHTML = POS.cart.map(item => {
-      const extrasText = item.extras ? (() => { try { const e = JSON.parse(item.extras); return e.map(x => x.name).join(', '); } catch { return ''; } })() : '';
+      const extrasText = item.extras ? (() => { try { const e = Array.isArray(item.extras) ? item.extras : JSON.parse(item.extras); return e.map(x => x.name).join(', '); } catch { return ''; } })() : '';
       return `
       <div class="cart-item">
         <div style="flex:1;min-width:0">
@@ -1487,9 +1531,8 @@ async function processPayment() {
     window._completedOrder = order;
     window._changeAmount = result.change;
     
-    // Free table for dine-in orders after payment
+    // Table is freed automatically by the payment handler
     if (order.order_type === 'dine_in' && order.table_id) {
-      await window.api.updateOrder(order.id, { table_id: null });
       toast(`Table freed: ${order.table_name || order.table_id}`, 'info');
     }
     

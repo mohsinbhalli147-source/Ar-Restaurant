@@ -46,6 +46,7 @@ contextBridge.exposeInMainWorld('api', {
 
   // Orders
   getOrders: (filters) => unwrapResponse(ipcRenderer.invoke('get-orders', filters)),
+  getOpenOrdersSummary: () => unwrapResponse(ipcRenderer.invoke('get-open-orders-summary')),
   getOrder: (id) => unwrapResponse(ipcRenderer.invoke('get-order', id)),
   createOrder: (data) => unwrapResponse(ipcRenderer.invoke('create-order', data)),
   addOrderItems: (data) => unwrapResponse(ipcRenderer.invoke('add-order-items', data)),
@@ -147,11 +148,7 @@ contextBridge.exposeInMainWorld('api', {
   onPOSOrdersUpdate: (callback) => ipcRenderer.on('pos-orders-update', (event, orders) => callback(orders)),
   removePOSOrdersListener: () => ipcRenderer.removeAllListeners('pos-orders-update'),
 
-  // Firebase Tables
-  getFirebaseTables: () => unwrapResponse(ipcRenderer.invoke('get-firebase-tables')),
-  updateFirebaseTable: (data) => unwrapResponse(ipcRenderer.invoke('update-firebase-table', data)),
-  startTableListener: () => unwrapResponse(ipcRenderer.invoke('start-table-listener')),
-  stopTableListener: () => unwrapResponse(ipcRenderer.invoke('stop-table-listener')),
+  // Firebase Tables (real-time events)
   onFirebaseTablesUpdate: (callback) => ipcRenderer.on('firebase-tables-update', (event, tables) => callback(tables)),
   removeFirebaseTablesListener: () => ipcRenderer.removeAllListeners('firebase-tables-update'),
 

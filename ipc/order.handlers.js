@@ -1,16 +1,17 @@
 /**
  * Order IPC Handlers
  */
-const { 
-  getData, 
-  getItemById, 
-  addItem, 
-  updateItem, 
-  deleteItem, 
+const {
+  getData,
+  getItemById,
+  addItem,
+  updateItem,
+  deleteItem,
   queryItems,
-  logAudit 
+  logAudit
 } = require('../database/connection');
 const { validateOrder, validateOrderItems } = require('../utils/validators');
+const { updateSessionSales } = require('../database/counter.service');
 
 /**
  * Get orders with filters
@@ -37,23 +38,37 @@ function handleGetOrders(event, filters) {
         orders = orders.filter(o => o.source === filters.source);
       }
       if (filters.search) {
-        orders = orders.filter(o => o.order_number && o.order_number.includes(filters.search));
+        const q = String(filters.search).toLowerCase();
+        orders = orders.filter(o =>
+          (o.order_number && o.order_number.toLowerCase().includes(q)) ||
+          (o.customer_name && o.customer_name.toLowerCase().includes(q)) ||
+          (o.customer_phone && o.customer_phone.includes(q))
+        );
       }
     }
-    
-    // Sort by created_at descending
-    orders.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
-    
+
+    // Sort by created_at descending (on a copy - don't mutate the store array)
+    orders = [...orders].sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+
     // Apply limit
     if (filters && filters.limit) {
       orders = orders.slice(0, filters.limit);
     }
-    
+
+    // Index related data once (avoids O(n^2) scans)
+    const itemsByOrder = new Map();
+    for (const item of orderItems) {
+      if (!itemsByOrder.has(item.order_id)) itemsByOrder.set(item.order_id, []);
+      itemsByOrder.get(item.order_id).push(item);
+    }
+    const customersById = new Map(customers.map(c => [c.id, c]));
+    const tablesById = new Map(tables.map(t => [t.id, t]));
+
     // Add related data and items
     const ordersWithDetails = orders.map(o => {
-      const customer = customers.find(c => c.id === o.customer_id);
-      const table = tables.find(t => t.id === o.table_id);
-      const items = orderItems.filter(item => item.order_id === o.id);
+      const customer = customersById.get(o.customer_id);
+      const table = tablesById.get(o.table_id);
+      const items = itemsByOrder.get(o.id) || [];
       
       const orderWithDetails = {
         ...o,
@@ -92,15 +107,15 @@ function handleGetOrder(event, id) {
     
     // Add table name
     const tables = getData('tables');
-    const table = tables.find(t => t.id === order.table_id);
+    const table = tables.find(t => t.id == order.table_id);
     if (table) {
       order.table_name = table.name;
     }
-    
+
     // Add order items
     const orderItems = getData('orderItems');
-    order.items = orderItems.filter(item => item.order_id === id);
-    
+    order.items = orderItems.filter(item => item.order_id == id);
+
     return { success: true, data: order };
 
   } catch (err) {
@@ -122,16 +137,26 @@ async function handleCreateOrder(event, data) {
       if (existing.length > 0) return { success: false, error: 'Order with this firebase ID already exists' };
     }
 
+    if (data.table_id !== undefined && data.table_id !== null && !getItemById('tables', data.table_id)) {
+      return { success: false, error: 'Table not found' };
+    }
+
     let orderId = null;
     let num = '';
     let firebaseOrderId = null;
 
-    // Generate order number
+    // Generate order number from the highest existing suffix today (avoids duplicates)
     const today = new Date().toISOString().split('T')[0];
+    const prefix = today.replace(/-/g, '');
     const orders = getData('orders');
-    const todayOrders = orders.filter(o => o.created_at && o.created_at.startsWith(today));
-    const nextOrderNum = todayOrders.length + 1;
-    num = `${today.replace(/-/g, '')}-${String(nextOrderNum).padStart(3, '0')}`;
+    const maxSeq = orders.reduce((max, o) => {
+      if (o.order_number && o.order_number.startsWith(prefix + '-')) {
+        const seq = parseInt(o.order_number.slice(prefix.length + 1), 10);
+        return isNaN(seq) ? max : Math.max(max, seq);
+      }
+      return max;
+    }, 0);
+    num = `${prefix}-${String(maxSeq + 1).padStart(3, '0')}`;
     
     // Create order
     const order = addItem('orders', {
@@ -196,7 +221,7 @@ async function handleCreateOrder(event, data) {
       if (firebaseResult.success) {
         firebaseOrderId = firebaseResult.id;
         // Update local order with Firebase ID
-        db.prepare('UPDATE orders SET firebase_order_id = ? WHERE id = ?').run(firebaseOrderId, orderId);
+        updateItem('orders', orderId, { firebase_order_id: firebaseOrderId });
       }
     } catch (err) {
       console.error('Error syncing order to Firebase:', err);
@@ -237,24 +262,35 @@ async function handleAddOrderItems(event, { order_id, items }) {
     }
 
     const orderItems = getData('orderItems');
-    
+
     // Process each item
     for (const item of items) {
-      // Check for duplicate item (same item_id, size_name, and extras)
-      const existingItem = orderItems.find(oi => 
-        oi.order_id === order_id && 
-        oi.item_id === item.item_id && 
-        oi.size_name === item.size_name && 
-        oi.extras === item.extras
+      // Normalize extras to a JSON string for consistent storage/comparison
+      const extrasArr = Array.isArray(item.extras) ? item.extras : (() => { try { return JSON.parse(item.extras || '[]'); } catch { return []; } })();
+      const extrasJson = JSON.stringify(extrasArr);
+      const extrasPrice = Number(item.extras_price) || extrasArr.reduce((s, e) => s + (Number(e.price) || 0), 0);
+      const unitPrice = Number(item.unit_price) || 0;
+      const qty = Number(item.quantity) || 1;
+      // total_price is always per-line: (unit + extras) * qty
+      const lineTotal = (unitPrice + extrasPrice) * qty;
+
+      // Check for duplicate item (same item_id, size_name, extras, and notes)
+      const existingItem = orderItems.find(oi =>
+        oi.order_id == order_id &&
+        oi.item_id === item.item_id &&
+        (oi.size_name || null) === (item.size_name || null) &&
+        (oi.extras || '[]') === extrasJson &&
+        (oi.notes || null) === (item.notes || null)
       );
-      
+
       if (existingItem) {
         // Update quantity of existing item
-        const newQuantity = existingItem.quantity + item.quantity;
-        const newTotalPrice = newQuantity * item.unit_price + (item.extras_price || 0);
+        const newQuantity = (existingItem.quantity || 0) + qty;
+        const newTotalPrice = (unitPrice + extrasPrice) * newQuantity;
         updateItem('orderItems', existingItem.id, {
           quantity: newQuantity,
-          total_price: newTotalPrice
+          total_price: newTotalPrice,
+          printed: 0 // needs a fresh KOT for the added quantity
         });
       } else {
         // Add new item
@@ -263,11 +299,11 @@ async function handleAddOrderItems(event, { order_id, items }) {
           item_id: item.item_id,
           item_name: item.item_name,
           size_name: item.size_name || null,
-          unit_price: item.unit_price,
-          quantity: item.quantity,
-          extras: item.extras || null,
-          extras_price: item.extras_price || 0,
-          total_price: item.total_price,
+          unit_price: unitPrice,
+          quantity: qty,
+          extras: extrasJson,
+          extras_price: extrasPrice,
+          total_price: lineTotal,
           notes: item.notes || null,
           printed: 0
         });
@@ -287,11 +323,11 @@ async function handleAddOrderItems(event, { order_id, items }) {
     try {
       const { updatePOSOrder } = require('../firebase-service');
       const updatedOrder = getItemById('orders', order_id);
-      const allOrderItems = getData('orderItems').filter(oi => oi.order_id === order_id);
-      
+      const allOrderItems = getData('orderItems').filter(oi => oi.order_id == order_id);
+
       if (order.firebase_order_id) {
         await updatePOSOrder(order.firebase_order_id, {
-          items: orderItems.map(i => ({
+          items: allOrderItems.map(i => ({
             item_id: i.item_id,
             item_name: i.item_name,
             size_name: i.size_name,
@@ -377,8 +413,11 @@ function handleUpdateOrderItemQty(event, { id, quantity }) {
       return { success: false, error: 'Cannot modify a paid or closed order' };
     }
     
-    const newTotal = (item.unit_price + item.extras_price) * quantity;
-    updateItem('orderItems', id, { quantity: quantity, total_price: newTotal });
+    const newTotal = ((item.unit_price || 0) + (item.extras_price || 0)) * quantity;
+    // If quantity increased, mark as unprinted so kitchen gets the difference
+    const updates = { quantity: quantity, total_price: newTotal };
+    if (quantity > (item.quantity || 0)) updates.printed = 0;
+    updateItem('orderItems', id, updates);
     updateOrderTotals(item.order_id);
     
     logAudit(null, 'update_item_qty', 'order_items', id, { old_qty: item.quantity }, { new_qty: quantity });
@@ -404,15 +443,15 @@ function handleGetOrderByFirebaseId(event, firebaseOrderId) {
 
     // Add table name
     const tables = getData('tables');
-    const table = tables.find(t => t.id === order.table_id);
+    const table = tables.find(t => t.id == order.table_id);
     if (table) {
       order.table_name = table.name;
     }
 
     // Add order items
     const orderItems = getData('orderItems');
-    order.items = orderItems.filter(item => item.order_id === order.id);
-    
+    order.items = orderItems.filter(item => item.order_id == order.id);
+
     return { success: true, data: order };
   } catch (err) {
     console.error('Get order by firebase ID error:', err);
@@ -430,14 +469,25 @@ function handleCompletePayment(event, { order_id, payment_method, amount_paid, d
     }
 
     const order = getItemById('orders', order_id);
-    
+
     if (!order) {
       return { success: false, error: 'Order not found' };
     }
-  
-    const discountAmt = discount || 0;
+
+    // Idempotency guard: never charge the same order twice
+    if (order.payment_status === 'paid' || order.status === 'closed') {
+      return { success: false, error: 'This order is already paid' };
+    }
+
+    // Never close an order that has no items — avoids phantom zero-value sales
+    const orderItems = getData('orderItems').filter(i => i.order_id === order_id);
+    if (orderItems.length === 0) {
+      return { success: false, error: 'Cannot pay an order with no items' };
+    }
+
+    const discountAmt = Number(discount) || 0;
     // Calculate total based on subtotal + tax minus discount
-    const total = (order.subtotal || 0) + (order.tax || 0) - discountAmt;
+    const total = Math.max(0, (order.subtotal || 0) + (order.tax || 0) - discountAmt);
     const change = amount_paid - total;
 
     if (amount_paid < total) {
@@ -447,7 +497,7 @@ function handleCompletePayment(event, { order_id, payment_method, amount_paid, d
     updateItem('orders', order_id, {
       status: 'closed',
       payment_status: 'paid',
-      payment_method: payment_method,
+      payment_method: String(payment_method).toLowerCase(),
       amount_paid: amount_paid,
       change_amount: change,
       discount: discountAmt,
@@ -479,7 +529,17 @@ function handleCompletePayment(event, { order_id, payment_method, amount_paid, d
 
     // Update customer stats
     if (order.customer_id) {
-      db.prepare('UPDATE customers SET total_orders=total_orders+1, total_spent=total_spent+? WHERE id=?').run(total, order.customer_id);
+      try {
+        const customer = getItemById('customers', order.customer_id);
+        if (customer) {
+          updateItem('customers', customer.id, {
+            total_orders: (customer.total_orders || 0) + 1,
+            total_spent: (customer.total_spent || 0) + total
+          });
+        }
+      } catch (err) {
+        console.error('Error updating customer stats:', err);
+      }
     }
 
     // Update counter session sales
@@ -577,15 +637,16 @@ function formatElapsedTime(seconds) {
 }
 
 function updateOrderTotals(order_id) {
-  const settings = getData('settings');
-  const taxRate = parseFloat(settings.find(s => s.key === 'tax_rate')?.value || 0) / 100;
-  
-  const orderItems = getData('orderItems').filter(oi => oi.order_id === order_id);
+  // settings is a flat object: { tax_rate: '5', ... }
+  const settings = getData('settings') || {};
+  const taxRate = parseFloat(settings.tax_rate || 0) / 100;
+
+  const orderItems = getData('orderItems').filter(oi => oi.order_id == order_id);
   const sub = orderItems.reduce((sum, item) => sum + (item.total_price || 0), 0);
-  
+
   const tax = sub * taxRate;
   const total = sub + tax;
-  
+
   updateItem('orders', order_id, { subtotal: sub, tax: tax, total: total });
 }
 
@@ -611,8 +672,37 @@ function reduceInventory(item_id, quantity) {
   }
 }
 
+
+/**
+ * Lightweight open-orders summary for table grid (no items, no elapsed calc)
+ * Much faster than full getOrders for table selection UI.
+ */
+function handleGetOpenOrdersSummary(event) {
+  try {
+    const orders = getData('orders').filter(o => o.status === 'open' || o.status === 'pending' || o.status === 'preparing' || o.status === 'ready');
+    return {
+      success: true,
+      data: orders.map(o => ({
+        id: o.id,
+        order_number: o.order_number,
+        order_type: o.order_type,
+        table_id: o.table_id,
+        status: o.status,
+        payment_status: o.payment_status,
+        total: o.total,
+        customer_name: o.customer_name,
+        created_at: o.created_at
+      }))
+    };
+  } catch (err) {
+    console.error('Get open orders summary error:', err);
+    return { success: false, error: 'Failed to fetch open orders' };
+  }
+}
+
 module.exports = {
   handleGetOrders,
+  handleGetOpenOrdersSummary,
   handleGetOrder,
   handleCreateOrder,
   handleAddOrderItems,

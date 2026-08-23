@@ -75,27 +75,15 @@ function applyRoleBasedUI(role) {
     'nav-dashboard',
     'nav-menu', 'nav-inventory', 'nav-reports', 'nav-users', 'nav-settings'
   ];
-  
-  // Elements to hide for waiters
-  const waiterHiddenIds = [
-    'nav-dashboard',
-    'nav-menu', 'nav-inventory', 'nav-reports', 'nav-users', 'nav-settings',
-    'nav-pos', 'nav-expenses', 'nav-audit'
-  ];
-  
+
   if (role === 'cashier') {
     cashierHiddenIds.forEach(id => {
       const el = document.getElementById(id);
       if (el) el.classList.add('hidden');
     });
-  } else if (role === 'waiter') {
-    waiterHiddenIds.forEach(id => {
-      const el = document.getElementById(id);
-      if (el) el.classList.add('hidden');
-    });
   } else {
     // Show everything for admin/manager
-    [...cashierHiddenIds, ...waiterHiddenIds].forEach(id => {
+    cashierHiddenIds.forEach(id => {
       const el = document.getElementById(id);
       if (el) el.classList.remove('hidden');
     });
@@ -288,13 +276,30 @@ async function autoPrintOnlineOrder(orderId) {
   }
 }
 
+// Notification beep via Web Audio (no external audio file needed)
+function playNotificationSound() {
+  try {
+    const ctx = playNotificationSound._ctx || (playNotificationSound._ctx = new (window.AudioContext || window.webkitAudioContext)());
+    const pattern = [[880, 0, 0.12], [1174.66, 0.14, 0.12], [880, 0.28, 0.18]];
+    pattern.forEach(([freq, start, dur]) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = freq;
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      const t = ctx.currentTime + start;
+      gain.gain.setValueAtTime(0.25, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
+      osc.start(t);
+      osc.stop(t + dur);
+    });
+  } catch (e) { /* audio not available */ }
+}
+
 if (window.api && window.api.onNewOnlineOrderReceived) {
   window.api.onNewOnlineOrderReceived(async (orderIds) => {
-    // Play a notification sound for new online orders
-    try {
-      const audio = new Audio('../assets/bell.mp3');
-      audio.play().catch(e => console.log('Audio play blocked:', e));
-    } catch(e) {}
+    playNotificationSound();
     
     for (const id of orderIds) {
       await autoPrintOnlineOrder(id);
@@ -405,20 +410,9 @@ function navigate(page) {
     'dashboard',
     'menu', 'inventory', 'reports', 'users', 'settings'
   ];
-  
-  const restrictedForWaiter = [
-    'dashboard',
-    'menu', 'inventory', 'reports', 'users', 'settings',
-    'pos', 'expenses', 'audit'
-  ];
-  
+
   if (APP.user && APP.user.role === 'cashier' && restrictedForCashier.includes(page)) {
     toast('Access denied: Admin only', 'error');
-    return;
-  }
-  
-  if (APP.user && APP.user.role === 'waiter' && restrictedForWaiter.includes(page)) {
-    toast('Access denied: Waiter access limited', 'error');
     return;
   }
   
@@ -450,7 +444,6 @@ function navigate(page) {
   const loaders = {
     dashboard: window.loadDashboard,
     pos: window.loadPOS,
-    'waiter-app': window.initWaiterApp,
     orders: window.loadOrders,
     'online-orders': window.loadOnlineOrders,
     delivery: window.loadDelivery,
@@ -488,15 +481,18 @@ function showPageError(page, err) {
 }
 
 // ===== CLOCK =====
+let clockIntervalId = null;
 function startClock() {
   const el = document.getElementById('current-time');
+  if (!el) return;
+  if (clockIntervalId) clearInterval(clockIntervalId); // avoid stacking intervals on re-login
   const tick = () => {
     const now = new Date();
     el.textContent = now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) +
       '  ' + now.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
   };
   tick();
-  setInterval(tick, 1000);
+  clockIntervalId = setInterval(tick, 1000);
 }
 
 // ===== SIDEBAR TOGGLE =====
@@ -842,10 +838,6 @@ function buildReceipt(order, settings) {
           <span>${orderTypeLabel(order.order_type)}</span>
         </div>
         <div style="display: flex; justify-content: space-between; margin-bottom: 5px;">
-          <span>Waiter:</span>
-          <span>N/A</span>
-        </div>
-        <div style="display: flex; justify-content: space-between; margin-bottom: 5px;">
           <span>Invoice #:</span>
           <span>${order.order_number}</span>
         </div>
@@ -1114,7 +1106,10 @@ function buildZReport(summary, settings) {
 // Offline/Online Handlers
 window.addEventListener('offline', () => {
   toast('You are currently offline. Local features will work, but online orders & sync are paused.', 'warning');
-  document.getElementById('app-title').innerHTML += ' <span style="color:var(--danger);font-size:12px">(Offline)</span>';
+  const title = document.getElementById('app-title');
+  if (title && !title.querySelector('.offline-badge')) {
+    title.insertAdjacentHTML('beforeend', ' <span class="offline-badge" style="color:var(--danger);font-size:12px">(Offline)</span>');
+  }
 });
 
 window.addEventListener('online', () => {

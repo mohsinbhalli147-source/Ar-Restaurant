@@ -19,35 +19,28 @@ const { validateUser } = require('../utils/validators');
  */
 async function handleLogin(event, { username, password }) {
   try {
-    console.log('Login attempt for username:', username);
-    
     if (!username || !password) {
       return { success: false, error: 'Username and password are required' };
     }
 
     const users = getData('users');
-    console.log('Users obtained for login');
-    
+
     const user = users.find(u => u.username === username && (u.active === 1 || u.active === true));
-    console.log('User found:', user ? 'Yes' : 'No');
 
     if (!user) {
       return { success: false, error: 'Invalid username or password' };
     }
 
-    console.log('User password hash type:', typeof user.password);
-    
     // Check if password is plain text (for backward compatibility)
     if (user.password === password) {
-      console.log('Password is plain text, hashing it now...');
+      // Migrate to hashed password, then update local object so verification below works
       const hashedPassword = await hashPassword(password);
       updateItem('users', user.id, { password: hashedPassword });
-      console.log('Password hashed and updated');
+      user.password = hashedPassword;
     }
-    
+
     // Verify hashed password
     const isValid = await verifyPassword(password, user.password);
-    console.log('Password verification result:', isValid);
     
     if (!isValid) {
       return { success: false, error: 'Invalid username or password' };
@@ -58,7 +51,6 @@ async function handleLogin(event, { username, password }) {
 
     // Return user without password
     const { password: _, ...userWithoutPassword } = user;
-    console.log('Login successful for user:', userWithoutPassword.username);
     return { success: true, data: userWithoutPassword };
 
   } catch (err) {
