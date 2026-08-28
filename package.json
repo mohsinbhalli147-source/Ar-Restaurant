@@ -1,54 +1,15 @@
 {
   "name": "food-desk-pos",
-  "version": "1.0.0",
-  "description": "FOOD DESK Restaurant POS System",
+  "version": "2.0.0",
+  "description": "FOOD DESK Restaurant POS System - Web Version",
   "author": "FOOD DESK",
-  "main": "main.js",
   "scripts": {
-    "start": "electron .",
-    "build": "electron-builder --win",
-    "electron": "electron"
+    "deploy": "firebase deploy"
   },
   "dependencies": {
-    "bcryptjs": "^2.4.3",
-    "electron-store": "^8.1.0",
     "firebase": "^12.15.0"
   },
   "devDependencies": {
-    "electron": "^27.3.11",
-    "electron-builder": "^24.13.3"
-  },
-  "build": {
-    "appId": "com.fooddesk.pos",
-    "productName": "FOOD DESK",
-    "directories": {
-      "output": "dist"
-    },
-    "files": [
-      "**/*",
-      "assets/**/*"
-    ],
-    "win": {
-      "target": [
-        {
-          "target": "nsis",
-          "arch": [
-            "x64"
-          ]
-        }
-      ],
-      "sign": null,
-      "signAndEditExecutable": false,
-      "certificateFile": null,
-      "certificatePassword": null
-    },
-    "nsis": {
-      "oneClick": false,
-      "allowToChangeInstallationDirectory": true,
-      "createDesktopShortcut": true,
-      "createStartMenuShortcut": true,
-      "shortcutName": "FOOD DESK"
-    },
-    "npmRebuild": false
+    "firebase-tools": "^13.0.0"
   }
 }

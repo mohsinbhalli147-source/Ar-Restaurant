@@ -1,0 +1,11 @@
+{
+  "name": "AR Restaurant POS",
+  "short_name": "AR POS",
+  "description": "Restaurant POS System with offline support",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0f0f0f",
+  "theme_color": "#6366f1",
+  "orientation": "portrait-primary",
+  "categories": ["business", "productivity"]
+}

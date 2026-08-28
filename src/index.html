@@ -3,13 +3,43 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:;">
   <title>FOOD DESK POS</title>
   <link rel="stylesheet" href="css/main.css">
   <link rel="stylesheet" href="css/premium.css">
   <link rel="stylesheet" href="css/print.css">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+  <meta name="theme-color" content="#6366f1">
+  <meta name="description" content="Restaurant POS System with offline support">
+  
+  <!-- Firebase SDK (for web deployment) -->
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
+  
+  <!-- Firebase Config (optional - for online sync) -->
+  <script>
+    // Firebase configuration - Replace with your Firebase project config
+    const firebaseConfig = {
+      apiKey: "AIzaSyDemoKey-ReplaceWithYourKey",
+      authDomain: "ar-restaurant-software.firebaseapp.com",
+      databaseURL: "https://ar-restaurant-software-default-rtdb.firebaseio.com",
+      projectId: "ar-restaurant-software",
+      storageBucket: "ar-restaurant-software.appspot.com",
+      messagingSenderId: "123456789",
+      appId: "1:123456789:web:abcdef"
+    };
+
+    // Initialize Firebase
+    if (typeof firebase !== 'undefined') {
+      try {
+        firebase.initializeApp(firebaseConfig);
+        console.log('Firebase initialized successfully');
+      } catch (e) {
+        console.log('Firebase already initialized or error:', e);
+      }
+    }
+  </script>
 </head>
 <body>
 
@@ -28,8 +58,8 @@
     </div>
     <div class="login-form">
       <div class="form-group">
-        <label>Username</label>
-        <input type="text" id="login-username" placeholder="Enter username" autocomplete="off">
+        <label>Email</label>
+        <input type="email" id="login-email" placeholder="Enter email" autocomplete="email">
       </div>
       <div class="form-group">
         <label>Password</label>
@@ -65,9 +95,7 @@
       <button class="tb-btn" title="Keyboard Shortcuts (Ctrl+?)" onclick="showKeyboardShortcuts()">⌨️</button>
       <button class="tb-btn" id="theme-toggle" onclick="toggleTheme()">🌙</button>
       <span id="current-user-name" class="user-badge"></span>
-      <button class="tb-btn" onclick="window.api.minimize()">─</button>
-      <button class="tb-btn" onclick="window.api.maximize()">□</button>
-      <button class="tb-btn tb-close" onclick="window.api.close()">✕</button>
+      <button class="tb-btn" onclick="window.close()" title="Close Tab">✕</button>
     </div>
   </div>
 
@@ -92,6 +120,9 @@
       </a>
       <a class="nav-item" data-page="kds" onclick="navigate('kds')" id="nav-kds">
         <span class="nav-icon">👨‍🍳</span> <span class="nav-label">Kitchen Display</span>
+      </a>
+      <a class="nav-item" data-page="counter" onclick="navigate('counter')" id="nav-counter">
+        <span class="nav-icon">💰</span> <span class="nav-label">Counter</span>
       </a>
       <div class="nav-divider"></div>
       <a class="nav-item" data-page="menu" onclick="navigate('menu')" id="nav-menu">
@@ -134,6 +165,7 @@
     <div id="page-online-orders" class="page"></div>
     <div id="page-delivery" class="page"></div>
     <div id="page-kds" class="page"></div>
+    <div id="page-counter" class="page"></div>
     <div id="page-menu" class="page"></div>
     <div id="page-inventory" class="page"></div>
     <div id="page-customers" class="page"></div>
@@ -147,7 +179,7 @@
 
 <!-- GLOBAL MODAL -->
 <div id="modal-overlay" class="modal-overlay hidden" onclick="closeModal(event)">
-  <div class="modal-box" id="modal-box">
+  <div class="modal-box" id="modal-box" onclick="event.stopPropagation()">
     <div class="modal-header">
       <h3 id="modal-title">Modal Title</h3>
       <button class="modal-close" onclick="closeModal()">✕</button>
@@ -158,6 +190,24 @@
 
 <!-- TOAST -->
 <div id="toast-container" class="toast-container"></div>
+
+<!-- Web Browser API (for web deployment) -->
+<script src="js/web-browser-api.js"></script>
+
+<!-- Service Worker Registration -->
+<script>
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('sw.js')
+        .then(registration => {
+          console.log('SW registered: ', registration);
+        })
+        .catch(registrationError => {
+          console.log('SW registration failed: ', registrationError);
+        });
+    });
+  }
+</script>
 
 <script src="js/constants.js"></script>
 <script src="js/audit.js"></script>
@@ -171,6 +221,7 @@
      in this shell and their global functions override online-orders.js handlers -->
 <script src="js/delivery.js"></script>
 <script src="js/kds.js"></script>
+<script src="js/counter.js"></script>
 <script src="js/menu.js"></script>
 <script src="js/inventory.js"></script>
 <script src="js/customers.js"></script>

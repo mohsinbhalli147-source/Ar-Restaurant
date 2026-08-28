@@ -250,11 +250,11 @@ async function loadDashboard() {
     // Draw hourly revenue chart after DOM is ready
     requestAnimationFrame(() => drawRevenueChart(hourlyData, currentHour));
 
-    // Auto-refresh dashboard every 2 minutes
+    // Auto-refresh dashboard every 5 minutes (optimized for performance)
     if (window._dashboardRefreshTimer) clearTimeout(window._dashboardRefreshTimer);
     window._dashboardRefreshTimer = setTimeout(() => {
       if (APP.currentPage === 'dashboard') loadDashboard();
-    }, 120000);
+    }, 300000);
 
   } catch (e) {
     el.innerHTML = `

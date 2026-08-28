@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://apis.google.com 'unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://ar-restaurant-software-b7262-default-rtdb.firebaseio.com wss://ar-restaurant-software-b7262-default-rtdb.firebaseio.com https://www.gstatic.com https://apis.google.com;">
+  <title>MAXRO POS</title>
+  <link rel="stylesheet" href="css/main.css">
+  <link rel="stylesheet" href="css/premium.css">
+  <link rel="stylesheet" href="css/print.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+</head>
+<body>
+
+<!-- LOGIN SCREEN -->
+<div id="login-screen" class="login-screen">
+  <div class="login-bg">
+    <div class="login-orb orb1"></div>
+    <div class="login-orb orb2"></div>
+    <div class="login-orb orb3"></div>
+  </div>
+  <div class="login-card">
+    <div class="login-logo">
+      <div class="logo-icon">🍕</div>
+      <h1>MAXRO POS</h1>
+      <p>Restaurant Management System</p>
+    </div>
+    <div class="login-form">
+      <div class="form-group">
+        <label>Username</label>
+        <input type="text" id="login-username" placeholder="Enter username" autocomplete="off">
+      </div>
+      <div class="form-group">
+        <label>Password</label>
+        <input type="password" id="login-password" placeholder="Enter password">
+      </div>
+      <button class="btn-login" onclick="doLogin()">Sign In</button>
+      <div id="login-error" class="login-error"></div>
+    </div>
+  </div>
+</div>
+
+<!-- MAIN APP -->
+<div id="app" class="app hidden">
+  <!-- Title Bar -->
+  <div class="titlebar">
+    <div class="titlebar-left">
+      <div class="app-logo-badge">🍕</div>
+      <div class="app-name-wrap">
+        <div class="app-name" id="app-title">CHEF <span>&amp;</span> CHOICE</div>
+        <div class="app-name-sub">Restaurant POS System</div>
+      </div>
+    </div>
+    <div class="titlebar-center">
+      <button class="tb-btn" id="sidebar-toggle" title="Toggle Sidebar (Ctrl+B)" onclick="toggleSidebar()" style="margin-right:8px;padding:4px 12px;border-radius:20px;background:var(--bg-secondary);border:1px solid var(--border);font-size:12px;display:flex;align-items:center;gap:6px;">
+        <span id="sidebar-toggle-icon">◀</span>
+      </button>
+      <span id="current-time" class="current-time"></span>
+      <button class="tb-btn" id="universal-search-btn" title="Universal Search (Ctrl+F)" onclick="openUniversalSearch()" style="margin-left:16px;padding:4px 12px;border-radius:20px;background:var(--bg-secondary);border:1px solid var(--border);font-size:12px;display:flex;align-items:center;gap:6px;">
+        <span>🔍</span><span style="color:var(--text-muted);">Search... (Ctrl+F)</span>
+      </button>
+    </div>
+    <div class="titlebar-right">
+      <button class="tb-btn" title="Keyboard Shortcuts (Ctrl+?)" onclick="showKeyboardShortcuts()">⌨️</button>
+      <button class="tb-btn" id="theme-toggle" onclick="toggleTheme()">🌙</button>
+      <span id="current-user-name" class="user-badge"></span>
+    </div>
+  </div>
+
+  <!-- Sidebar -->
+  <div class="sidebar" id="sidebar">
+    <nav class="sidebar-nav">
+      <a class="nav-item active" data-page="dashboard" onclick="navigate('dashboard')" id="nav-dashboard">
+        <span class="nav-icon">📊</span><span class="nav-label">Dashboard</span>
+      </a>
+      <a class="nav-item" data-page="pos" onclick="navigate('pos')" id="nav-pos">
+        <span class="nav-icon">🛒</span><span class="nav-label">POS</span>
+      </a>
+      <a class="nav-item" data-page="waiter-app" onclick="navigate('waiter-app')" id="nav-waiter-app">
+        <span class="nav-icon">🍽️</span><span class="nav-label">Waiter App</span>
+      </a>
+      <a class="nav-item" data-page="orders" onclick="navigate('orders')" id="nav-orders">
+        <span class="nav-icon">📋</span><span class="nav-label">Orders</span>
+      </a>
+      <a class="nav-item" data-page="online-orders" onclick="navigate('online-orders')" id="nav-online-orders">
+        <span class="nav-icon">📱</span> <span class="nav-label">Web & Android Orders</span>
+        <span class="nav-badge" id="nav-online-orders-badge" style="display:none;background:var(--accent);color:white;padding:2px 8px;border-radius:12px;font-size:12px;font-weight:700;margin-left:auto"></span>
+      </a>
+      <a class="nav-item" data-page="delivery" onclick="navigate('delivery')" id="nav-delivery">
+        <span class="nav-icon">🛵</span> <span class="nav-label">Delivery</span>
+      </a>
+      <a class="nav-item" data-page="kds" onclick="navigate('kds')" id="nav-kds">
+        <span class="nav-icon">👨‍🍳</span> <span class="nav-label">Kitchen Display</span>
+      </a>
+      <div class="nav-divider"></div>
+      <a class="nav-item" data-page="menu" onclick="navigate('menu')" id="nav-menu">
+        <span class="nav-icon">🍽️</span><span class="nav-label">Menu</span>
+      </a>
+      <a class="nav-item" data-page="inventory" onclick="navigate('inventory')" id="nav-inventory">
+        <span class="nav-icon">📦</span><span class="nav-label">Inventory</span>
+      </a>
+      <a class="nav-item" data-page="customers" onclick="navigate('customers')" id="nav-customers">
+        <span class="nav-icon">👥</span><span class="nav-label">Customers</span>
+      </a>
+      <a class="nav-item" data-page="expenses" onclick="navigate('expenses')" id="nav-expenses">
+        <span class="nav-icon">💸</span><span class="nav-label">Expenses</span>
+      </a>
+      <div class="nav-divider"></div>
+      <a class="nav-item" data-page="reports" onclick="navigate('reports')" id="nav-reports">
+        <span class="nav-icon">📈</span><span class="nav-label">Reports</span>
+      </a>
+      <a class="nav-item" data-page="users" onclick="navigate('users')" id="nav-users">
+        <span class="nav-icon">👤</span><span class="nav-label">Users</span>
+      </a>
+      <a class="nav-item" data-page="settings" onclick="navigate('settings')" id="nav-settings">
+        <span class="nav-icon">⚙️</span><span class="nav-label">Settings</span>
+      </a>
+      <a class="nav-item" data-page="audit" onclick="navigate('audit')" id="nav-audit">
+        <span class="nav-icon">🔍</span><span class="nav-label">Audit Log</span>
+      </a>
+      <div class="nav-divider"></div>
+      <a class="nav-item nav-logout" onclick="doLogout()">
+        <span class="nav-icon">🚪</span><span class="nav-label">Logout</span>
+      </a>
+    </nav>
+  </div>
+
+  <!-- Main Content -->
+  <div class="main-content" id="main-content">
+    <div id="page-dashboard" class="page active"></div>
+    <div id="page-pos" class="page"></div>
+    <div id="page-waiter-app" class="page"></div>
+    <div id="page-orders" class="page"></div>
+    <div id="page-online-orders" class="page"></div>
+    <div id="page-delivery" class="page"></div>
+    <div id="page-kds" class="page"></div>
+    <div id="page-menu" class="page"></div>
+    <div id="page-inventory" class="page"></div>
+    <div id="page-customers" class="page"></div>
+    <div id="page-expenses" class="page"></div>
+    <div id="page-reports" class="page"></div>
+    <div id="page-users" class="page"></div>
+    <div id="page-settings" class="page"></div>
+    <div id="page-audit" class="page"></div>
+  </div>
+</div>
+
+<!-- GLOBAL MODAL -->
+<div id="modal-overlay" class="modal-overlay hidden" onclick="closeModal(event)">
+  <div class="modal-box" id="modal-box">
+    <div class="modal-header">
+      <h3 id="modal-title">Modal Title</h3>
+      <button class="modal-close" onclick="closeModal()">✕</button>
+    </div>
+    <div class="modal-body" id="modal-body"></div>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div id="toast-container" class="toast-container"></div>
+
+<!-- Firebase SDK -->
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-database-compat.js"></script>
+
+<!-- Firebase Config -->
+<script src="firebase-config.js"></script>
+
+<!-- Firebase API (Replaces Electron window.api) -->
+<script src="firebase-api.js"></script>
+
+<script src="js/constants.js"></script>
+<script src="js/audit.js"></script>
+<script src="js/shared/order-utils.js"></script>
+<script src="js/shared/online-orders-utils.js"></script>
+<script src="js/dashboard.js"></script>
+<script src="js/pos.js"></script>
+<script src="js/waiter-app.js"></script>
+<script src="js/orders.js"></script>
+<script src="js/online-orders.js"></script>
+<script src="js/android-orders.js"></script>
+<script src="js/web-orders.js"></script>
+<script src="js/delivery.js"></script>
+<script src="js/kds.js"></script>
+<script src="js/menu.js"></script>
+<script src="js/inventory.js"></script>
+<script src="js/customers.js"></script>
+<script src="js/expenses.js"></script>
+<script src="js/reports.js"></script>
+<script src="js/users.js"></script>
+<script src="js/settings.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

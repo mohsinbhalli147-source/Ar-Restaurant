@@ -20,6 +20,122 @@ window.POS = {
 // Global variable to hold pending web/android order
 let pendingOnlineOrder = null;
 
+// Hold orders storage
+let heldOrders = [];
+
+/**
+ * Hold current order (save it to held orders list)
+ */
+function holdOrder() {
+  if (POS.cart.length === 0) {
+    toast('Cart is empty, nothing to hold', 'warning');
+    return;
+  }
+  
+  const heldOrder = {
+    id: Date.now(),
+    cart: [...POS.cart],
+    orderType: POS.orderType,
+    tableId: POS.tableId,
+    customerId: POS.customerId,
+    customerName: POS.customerName,
+    customerPhone: POS.customerPhone,
+    customerAddress: POS.customerAddress,
+    heldAt: new Date().toISOString()
+  };
+  
+  heldOrders.push(heldOrder);
+  
+  // Clear current cart
+  POS.cart = [];
+  POS.currentOrder = null;
+  POS.orderType = null;
+  POS.tableId = null;
+  POS.customerId = null;
+  POS.customerName = '';
+  POS.customerPhone = '';
+  POS.customerAddress = '';
+  
+  renderCart();
+  toast(`Order held (${heldOrders.length} held orders)`, 'success');
+}
+
+/**
+ * Retrieve held order
+ */
+function retrieveHeldOrder(holdId) {
+  const heldOrder = heldOrders.find(h => h.id === holdId);
+  if (!heldOrder) {
+    toast('Held order not found', 'error');
+    return;
+  }
+  
+  // Restore order state
+  POS.cart = [...heldOrder.cart];
+  POS.orderType = heldOrder.orderType;
+  POS.tableId = heldOrder.tableId;
+  POS.customerId = heldOrder.customerId;
+  POS.customerName = heldOrder.customerName;
+  POS.customerPhone = heldOrder.customerPhone;
+  POS.customerAddress = heldOrder.customerAddress;
+  
+  // Remove from held orders
+  heldOrders = heldOrders.filter(h => h.id !== holdId);
+  
+  renderCart();
+  toast('Order retrieved from hold', 'success');
+}
+
+/**
+ * Show held orders modal
+ */
+function showHeldOrders() {
+  if (heldOrders.length === 0) {
+    toast('No held orders', 'info');
+    return;
+  }
+  
+  let html = `
+    <div style="max-height: 400px; overflow-y: auto;">
+      <div style="display: grid; gap: 12px;">
+  `;
+  
+  heldOrders.forEach(held => {
+    const total = held.cart.reduce((sum, item) => sum + (item.total_price || 0), 0);
+    const time = new Date(held.heldAt).toLocaleTimeString();
+    html += `
+      <div style="border: 1px solid var(--border); border-radius: 8px; padding: 12px; background: var(--bg-secondary);">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+          <strong>${held.orderType || 'Order'}</strong>
+          <span style="font-size: 12px; color: var(--text-muted);">${time}</span>
+        </div>
+        <div style="font-size: 12px; color: var(--text-muted); margin-bottom: 8px;">
+          ${held.cart.length} items - ${currency(total)}
+        </div>
+        <div style="display: flex; gap: 8px;">
+          <button class="btn btn-primary btn-sm" onclick="retrieveHeldOrder(${held.id}); closeModal();">Retrieve</button>
+          <button class="btn btn-danger btn-sm" onclick="deleteHeldOrder(${held.id}); showHeldOrders();">Delete</button>
+        </div>
+      </div>
+    `;
+  });
+  
+  html += `
+      </div>
+    </div>
+  `;
+  
+  openModal('Held Orders', html);
+}
+
+/**
+ * Delete held order
+ */
+function deleteHeldOrder(holdId) {
+  heldOrders = heldOrders.filter(h => h.id !== holdId);
+  toast('Held order deleted', 'success');
+}
+
 // ── Renderer caches: instant repeat access (stale-while-revalidate) ──
 let _tablesCache = null;
 let _tablesCacheTime = 0;
@@ -298,6 +414,8 @@ async function loadPOS() {
         <div class="pos-actions" id="pos-actions" style="display:none">
           <button class="btn btn-secondary" onclick="printKitchenSlip()">🖨️ Kitchen Slip</button>
           <button class="btn btn-secondary" onclick="addMoreItems()">➕ Add Items</button>
+          <button class="btn btn-warning btn-sm" onclick="holdOrder()">⏸️ Hold</button>
+          <button class="btn btn-info btn-sm" onclick="showHeldOrders()">📋 Held (${heldOrders.length})</button>
           <button class="btn btn-danger btn-sm" onclick="cancelCurrentOrder()">✕ Cancel</button>
           <button class="btn btn-success" onclick="openPaymentModal()">💳 Pay</button>
         </div>
@@ -419,7 +537,7 @@ async function renderTablesGrid() {
     return `
       <button class="table-card ${isOccupied ? 'occupied' : ''} ${isSelected ? 'selected' : ''}" onclick="selectTableForOrder(${table.id})" style="background:${isSelected ? 'var(--accent-glow)' : (isOccupied ? 'var(--bg-tertiary)' : 'var(--bg-card)')};border:2px solid ${isSelected ? 'var(--accent)' : (isOccupied ? 'var(--orange)' : 'var(--border)')};padding:12px;border-radius:12px;cursor:pointer;transition:all 0.2s;text-align:center;opacity:${isOccupied ? '0.8' : '1'}">
         <div style="font-size:24px;margin-bottom:4px">${isOccupied ? '🔒' : (isSelected ? '✅' : '🟢')}</div>
-        <div style="font-weight:700;font-size:14px">${table.name}</div>
+        <div style="font-weight:900;font-size:18px;color:${isOccupied ? 'var(--red)' : 'var(--text-primary)'}">${table.name}</div>
         ${orderInfo || `<div style="font-size:10px;color:${isSelected ? 'var(--accent)' : 'var(--green)'};margin-top:2px">${isSelected ? 'Selected' : 'Available'}</div>`}
       </button>
     `;
@@ -429,6 +547,15 @@ async function renderTablesGrid() {
 function selectTableForOrder(tableId) {
   const table = POS.tables.find(t => t.id === tableId);
   if (!table) return;
+
+  // Check if table is already occupied by another order
+  const activeOrders = ensureOpenOrdersCache();
+  const tableOrders = activeOrders.filter(order => order.table_id === tableId && order.status === 'open');
+  
+  if (tableOrders.length > 0 && !POS.currentOrder) {
+    toast(`Table ${table.name} is already occupied by Order #${tableOrders[0].order_number}`, 'error');
+    return;
+  }
 
   POS.tableId = tableId;
   
@@ -1288,20 +1415,46 @@ async function printKitchenSlip() {
     return;
   }
   
-  const slip = buildKitchenSlip(order, unprintedItems, APP.settings);
+  // Get KOT count for this order to determine slip number
+  const kotResult = await window.api.getOrderKOTs(order.id);
+  const kotCount = kotResult.success ? (kotResult.kots?.length || 0) : 0;
+  const kotNumber = kotCount + 1;
+  
+  // Create KOT record
+  await window.api.createKOT({
+    orderId: order.id,
+    tableNumber: order.table_name || order.table_id,
+    items: unprintedItems.map(i => ({ id: i.id, name: i.item_name, qty: i.quantity }))
+  });
+  
+  const slip = buildKitchenSlip(order, unprintedItems, APP.settings, kotNumber);
   
   executePrint(slip, { onSuccess: async () => {
     await window.api.markItemsPrinted(order.id);
     const updatedOrder = await window.api.getOrder(order.id);
-    POS.cart = updatedOrder.items;
-    POS.currentOrder = { ...POS.currentOrder, ...updatedOrder };
+    
+    // Auto-remove from cart and move to orders
+    POS.currentOrder = null;
+    POS.cart = [];
+    POS.flowStep = 'order_type';
     renderCart();
+    renderOrderTypeSelection();
+    
+    toast(`KOT Slip #${kotNumber} printed! Order moved to All Orders.`, 'success');
   }});
 }
 
 function addMoreItems() {
-  // Just focus on menu area - already there
-  toast('Select items from the menu to add', 'info');
+  if (!POS.currentOrder) {
+    toast('No active order to edit', 'error');
+    return;
+  }
+  
+  // Show categories and items for adding more items
+  POS.flowStep = 'categories';
+  renderCategories();
+  renderItems();
+  toast('Select items from the menu to add to this order', 'info');
 }
 
 async function cancelCurrentOrder() {

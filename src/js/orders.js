@@ -61,6 +61,8 @@ async function filterOrders() {
   renderOrdersTable(orders);
 }
 
+let ordersAutoRefreshInterval = null;
+
 function renderOrdersTable(orders) {
   const el = document.getElementById('orders-list-container');
   if (!el) return;
@@ -92,15 +94,19 @@ function renderOrdersTable(orders) {
               <th style="text-align:right;">Total</th>
               <th>Payment</th>
               <th>Status</th>
+              <th>Elapsed Time</th>
               <th>Time</th>
               <th>Actions</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody id="orders-table-body">
             ${orders.map(o => {
               const sourceLabel = o.source === 'web' ? '🌐 Web' : o.source === 'android' ? '📱 App' : '<span style="color:var(--text-muted)">—</span>';
+              const elapsedMinutes = Math.floor((new Date() - new Date(o.created_at)) / 60000);
+              const elapsedSeconds = Math.floor((new Date() - new Date(o.created_at)) / 1000) % 60;
+              const isUrgent = elapsedMinutes > 20;
               return `
-              <tr>
+              <tr data-order-id="${o.id}" data-created-at="${o.created_at}" data-status="${o.status}">
                 <td class="font-mono fw-700" style="color:var(--accent);font-size:14px;">#${o.order_number}</td>
                 <td style="font-weight:600;">${orderTypeIcons[o.order_type] || ''} ${orderTypeLabel(o.order_type)}</td>
                 <td>${sourceLabel}</td>
@@ -113,6 +119,9 @@ function renderOrdersTable(orders) {
                 <td class="font-mono text-accent fw-700" style="text-align:right;font-size:14px;">${currency(o.total)}</td>
                 <td>${paymentStatusBadge(o.payment_status)}</td>
                 <td>${orderStatusBadge(o.status)}</td>
+                <td class="elapsed-time" style="font-family:var(--font-mono);font-weight:700;font-size:13px;color:${isUrgent ? 'var(--red)' : 'var(--text-primary)'};animation:${isUrgent ? 'pulse-accent 1.5s infinite' : 'none'};">
+                  ${elapsedMinutes}m ${elapsedSeconds}s
+                </td>
                 <td style="color:var(--text-muted);font-size:12px;white-space:nowrap;">${formatDateTime(o.created_at)}</td>
                 <td>
                   <div class="flex-row" style="gap:4px;">
@@ -128,6 +137,34 @@ function renderOrdersTable(orders) {
       </div>
     </div>
   `;
+  
+  // Start auto-refresh for elapsed time (optimized to 5 seconds)
+  if (ordersAutoRefreshInterval) clearInterval(ordersAutoRefreshInterval);
+  ordersAutoRefreshInterval = setInterval(updateElapsedTimes, 5000);
+}
+
+function updateElapsedTimes() {
+  // Skip if orders page is not visible
+  if (APP.currentPage !== 'orders') return;
+  
+  const rows = document.querySelectorAll('[data-order-id]');
+  rows.forEach(row => {
+    const orderId = row.getAttribute('data-order-id');
+    const createdAt = row.getAttribute('data-created-at');
+    if (!createdAt) return;
+    
+    const elapsedCell = row.querySelector('.elapsed-time');
+    if (!elapsedCell) return;
+    
+    const elapsed = Math.floor((Date.now() - new Date(createdAt).getTime()) / 1000);
+    const elapsedMinutes = Math.floor(elapsed / 60);
+    const elapsedSeconds = elapsed % 60;
+    const isUrgent = elapsedMinutes > 20;
+    
+    elapsedCell.textContent = `${elapsedMinutes}m ${elapsedSeconds}s`;
+    elapsedCell.style.color = isUrgent ? 'var(--red)' : 'var(--text-primary)';
+    elapsedCell.style.animation = isUrgent ? 'pulse-accent 1.5s infinite' : 'none';
+  });
 }
 
 async function viewOrderDetails(orderId) {

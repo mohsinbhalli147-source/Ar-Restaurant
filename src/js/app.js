@@ -22,46 +22,73 @@ window.updateOnlineOrderBadge = function(count) {
 
 // ===== LOGIN =====
 async function doLogin() {
-  const username = document.getElementById('login-username').value.trim();
+  const email = document.getElementById('login-email').value.trim();
   const password = document.getElementById('login-password').value;
   const errEl = document.getElementById('login-error');
-  if (!username || !password) { errEl.textContent = 'Please enter username and password'; return; }
-  
+  if (!email || !password) { errEl.textContent = 'Please enter email and password'; return; }
+
   try {
-    const user = await window.api.login({ username, password });
-    if (user) {
-      APP.user = user;
-      APP.settings = await window.api.getSettings();
-      errEl.textContent = '';
-      document.getElementById('login-screen').classList.add('hidden');
-      document.getElementById('app').classList.remove('hidden');
-      document.getElementById('current-user-name').textContent = `👤 ${user.name}`;
-      // Update app title text — keep the & span inside, only update the text nodes
-      const appTitleEl = document.getElementById('app-title');
-      if (appTitleEl && APP.settings.restaurant_name) {
-        appTitleEl.innerHTML = APP.settings.restaurant_name.toUpperCase().replace('&', '<span>&amp;</span>');
+    // Check if Firebase is initialized
+    if (typeof firebase !== 'undefined' && firebase.auth) {
+      // Firebase Auth
+      const userCredential = await firebase.auth().signInWithEmailAndPassword(email, password);
+      const firebaseUser = userCredential.user;
+
+      // Get user role from Firebase Database
+      const userSnapshot = await firebase.database().ref(`users/${firebaseUser.uid}`).once('value');
+      const userData = userSnapshot.val();
+
+      if (!userData) {
+        errEl.textContent = 'User not found in system';
+        await firebase.auth().signOut();
+        return;
       }
-      
-      // Apply role-based UI restrictions
-      applyRoleBasedUI(user.role);
-      
-      // Initialize online orders badge
-      if (typeof filterOnlineOrders === 'function') {
-        await filterOnlineOrders();
-      }
-      
-      startClock();
-      loadTheme();
-      // Audit log
-      if (typeof logAudit === 'function') logAudit('login', { user: user.name, role: user.role });
-      // For cashiers, default to POS instead of dashboard
-      if (user.role === 'cashier') {
-        navigate('pos');
-      } else {
-        navigate('dashboard');
-      }
+
+      APP.user = {
+        id: firebaseUser.uid,
+        email: firebaseUser.email,
+        name: userData.name || firebaseUser.email,
+        role: userData.role || 'staff',
+        active: true
+      };
     } else {
-      errEl.textContent = 'Invalid username or password';
+      // Fallback to local auth
+      const user = await window.api.login({ email, password });
+      if (!user) {
+        errEl.textContent = 'Invalid email or password';
+        return;
+      }
+      APP.user = user;
+    }
+
+    APP.settings = await window.api.getSettings();
+    errEl.textContent = '';
+    document.getElementById('login-screen').classList.add('hidden');
+    document.getElementById('app').classList.remove('hidden');
+    document.getElementById('current-user-name').textContent = `👤 ${APP.user.name}`;
+    // Update app title text — keep the & span inside, only update the text nodes
+    const appTitleEl = document.getElementById('app-title');
+    if (appTitleEl && APP.settings.restaurant_name) {
+      appTitleEl.innerHTML = APP.settings.restaurant_name.toUpperCase().replace('&', '<span>&amp;</span>');
+    }
+
+    // Apply role-based UI restrictions
+    applyRoleBasedUI(APP.user.role);
+
+    // Initialize online orders badge
+    if (typeof filterOnlineOrders === 'function') {
+      await filterOnlineOrders();
+    }
+
+    startClock();
+    loadTheme();
+    // Audit log
+    if (typeof logAudit === 'function') logAudit('login', { user: APP.user.name, role: APP.user.role });
+    // For cashiers, default to POS instead of dashboard
+    if (APP.user.role === 'cashier') {
+      navigate('pos');
+    } else {
+      navigate('dashboard');
     }
   } catch (e) {
     errEl.textContent = 'Login error: ' + e.message;
@@ -401,9 +428,8 @@ function doLogout() {
 
 // ===== NAVIGATION =====
 function navigate(page) {
-  console.log('=== NAVIGATE START ===');
-  console.log('Navigating to:', page);
-  console.log('Current page before:', APP.currentPage);
+  // Clear intervals from previous page to prevent memory leaks
+  clearPageIntervals();
   
   // Check access based on role
   const restrictedForCashier = [
@@ -419,16 +445,11 @@ function navigate(page) {
   // Hide all pages
   document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
   document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
-  console.log('Hidden all pages');
   
   // Show target
   const pageEl = document.getElementById(`page-${page}`);
-  console.log('Page element:', pageEl);
   if (pageEl) {
     pageEl.classList.add('active');
-    console.log('Page element found and activated:', page);
-    console.log('Page classes after activation:', pageEl.className);
-    console.log('Page computed display:', window.getComputedStyle(pageEl).display);
   } else {
     console.error('Page element not found:', `page-${page}`);
   }
@@ -438,7 +459,6 @@ function navigate(page) {
   if (navEl) navEl.classList.add('active');
   
   APP.currentPage = page;
-  console.log('Current page after:', APP.currentPage);
   
   // Load page content
   const loaders = {
@@ -448,6 +468,7 @@ function navigate(page) {
     'online-orders': window.loadOnlineOrders,
     delivery: window.loadDelivery,
     kds: window.loadKDS,
+    counter: window.loadCounter,
     menu: window.loadMenu,
     inventory: window.loadInventory,
     customers: window.loadCustomers,
@@ -469,6 +490,39 @@ function navigate(page) {
     }
   } else {
     showPageError(page, new Error('Page loader not found'));
+  }
+}
+
+// Clear all page-specific intervals to prevent memory leaks
+function clearPageIntervals() {
+  // Clear KDS interval
+  if (typeof kdsAutoRefreshInterval !== 'undefined' && kdsAutoRefreshInterval) {
+    clearInterval(kdsAutoRefreshInterval);
+    kdsAutoRefreshInterval = null;
+  }
+  
+  // Clear counter interval
+  if (typeof counterAutoRefreshInterval !== 'undefined' && counterAutoRefreshInterval) {
+    clearInterval(counterAutoRefreshInterval);
+    counterAutoRefreshInterval = null;
+  }
+  
+  // Clear online orders interval
+  if (typeof onlineOrdersAutoRefreshInterval !== 'undefined' && onlineOrdersAutoRefreshInterval) {
+    clearInterval(onlineOrdersAutoRefreshInterval);
+    onlineOrdersAutoRefreshInterval = null;
+  }
+  
+  // Clear orders interval
+  if (typeof ordersAutoRefreshInterval !== 'undefined' && ordersAutoRefreshInterval) {
+    clearInterval(ordersAutoRefreshInterval);
+    ordersAutoRefreshInterval = null;
+  }
+  
+  // Clear dashboard timer
+  if (typeof window._dashboardRefreshTimer !== 'undefined' && window._dashboardRefreshTimer) {
+    clearTimeout(window._dashboardRefreshTimer);
+    window._dashboardRefreshTimer = null;
   }
 }
 
@@ -575,8 +629,14 @@ window.confirmPrint = async function() {
 
 function closeModal(e) {
   if (e && e.target !== document.getElementById('modal-overlay')) return;
-  document.getElementById('modal-overlay').classList.add('hidden');
+  const overlay = document.getElementById('modal-overlay');
+  const box = document.getElementById('modal-box');
+  overlay.classList.add('hidden');
   document.getElementById('modal-body').innerHTML = '';
+  // Remove any event listeners that might be blocking input
+  if (box) {
+    box.style.pointerEvents = '';
+  }
 }
 
 // ===== TOAST =====
@@ -637,7 +697,7 @@ function paymentStatusBadge(s) {
 }
 
 // ===== PRINT HELPERS =====
-function buildKitchenSlip(order, items, settings) {
+function buildKitchenSlip(order, items, settings, kotNumber = null) {
   const lines = items.map((i, index) => {
     // Parse extras JSON if it's a string
     let extrasList = [];
@@ -664,12 +724,12 @@ function buildKitchenSlip(order, items, settings) {
     
     return `
     <tr>
-      <td class="kitchen-sl-no">${index + 1}</td>
-      <td class="kitchen-item-details">
-        <div class="kitchen-item-name">${itemName}</div>
-        ${i.notes ? `<div class="kitchen-item-meta">Notes: ${i.notes}</div>` : ''}
+      <td class="kitchen-sl-no" style="padding: 6px; font-weight: bold; font-size: 14px;">${index + 1}</td>
+      <td class="kitchen-item-details" style="padding: 6px;">
+        <div class="kitchen-item-name" style="font-size: 14px; font-weight: bold; margin-bottom: 2px;">${itemName}</div>
+        ${i.notes ? `<div class="kitchen-item-meta" style="font-size: 11px; color: #FF6B35; font-style: italic;">⚠️ ${i.notes}</div>` : ''}
       </td>
-      <td class="kitchen-item-qty">${i.quantity}</td>
+      <td class="kitchen-item-qty" style="padding: 6px; text-align: center; font-weight: bold; font-size: 16px;">${i.quantity}</td>
     </tr>`;
   }).join('');
 
@@ -680,57 +740,59 @@ function buildKitchenSlip(order, items, settings) {
   const restAddress = settings.restaurant_address || 'Timber Market Pasrur';
   const restPhone = settings.restaurant_phone || '03453434317';
   
-  const sourceLabel = order.source === 'web' ? '🌐 Web Order' : order.source === 'android' ? '📱 Android Order' : '';
+  const sourceLabel = order.source === 'web' ? '🌐 WEB' : order.source === 'android' ? '📱 APP' : '🖥️ POS';
+  
+  // KOT slip numbering
+  const kotLabel = kotNumber ? `SLIP #${kotNumber}` : 'KITCHEN ORDER TICKET';
 
   return `
   <html><head><link rel="stylesheet" href="css/print.css"></head><body>
-    <div class="print-container kitchen-slip-card" style="max-width: 80mm; margin: 0 auto;">
+    <div class="print-container kitchen-slip-card" style="max-width: 80mm; margin: 0 auto; font-family: Arial, sans-serif;">
       <!-- Header with Restaurant Info -->
-      <div style="text-align: center; padding: 10px 0; border-bottom: 2px dashed #000;">
-        <div style="font-size: 24px; font-weight: bold; margin-bottom: 5px;">${restName.toUpperCase()}</div>
-        <div style="font-size: 12px; margin-bottom: 3px;">${restAddress}</div>
-        <div style="font-size: 12px;">Contact: ${restPhone}</div>
+      <div style="text-align: center; padding: 12px 0; border-bottom: 3px double #000;">
+        <div style="font-size: 26px; font-weight: 900; margin-bottom: 6px; letter-spacing: 1px;">${restName.toUpperCase()}</div>
+        <div style="font-size: 13px; margin-bottom: 4px; font-weight: 600;">${restAddress}</div>
+        <div style="font-size: 13px; font-weight: 600;">📞 ${restPhone}</div>
       </div>
 
-      <!-- KOT Header -->
-      <div style="text-align: center; padding: 10px 0; background: #FFE4B5; margin: 10px 0; border: 2px solid #000;">
-        <div style="font-size: 28px; font-weight: bold; color: #FF6B35;">KOT #${order.order_number}</div>
+      <!-- KOT Header with Slip Number -->
+      <div style="text-align: center; padding: 12px 0; background: linear-gradient(135deg, #FFE4B5, #FFD700); margin: 12px 0; border: 3px solid #000; border-radius: 8px;">
+        <div style="font-size: 28px; font-weight: 900; color: #FF6B35; letter-spacing: 2px;">ORDER #${order.order_number}</div>
+        ${kotNumber ? `<div style="font-size: 22px; font-weight: 900; color: #000; margin-top: 6px; letter-spacing: 1px;">${kotLabel}</div>` : ''}
       </div>
 
       <!-- Table Number Prominently -->
       ${order.table_id || order.table_name ? `
-      <div style="text-align: center; padding: 10px 0; background: #f0f0f0; margin: 10px 0; border: 2px solid #000;">
-        <div style="font-size: 20px; font-weight: bold;">Table: ${order.table_name || order.table_id}</div>
+      <div style="text-align: center; padding: 12px 0; background: #E8F4FD; margin: 12px 0; border: 3px solid #000; border-radius: 8px;">
+        <div style="font-size: 24px; font-weight: 900; color: #0066CC;">🪑 TABLE: ${order.table_name || order.table_id}</div>
       </div>
       ` : ''}
 
       <!-- Order Info -->
-      <div style="padding: 10px 0; font-size: 12px;">
-        <div style="display: flex; justify-content: space-between; margin-bottom: 5px;">
-          <span>Type:</span>
-          <span>${orderTypeLabel(order.order_type)}</span>
+      <div style="padding: 12px 0; font-size: 13px; background: #f9f9f9; border: 1px solid #ccc; margin: 12px 0; border-radius: 6px;">
+        <div style="display: flex; justify-content: space-between; margin-bottom: 6px; padding: 0 8px;">
+          <span style="font-weight: 600;">Type:</span>
+          <span style="font-weight: 700;">${orderTypeLabel(order.order_type).toUpperCase()}</span>
         </div>
-        ${sourceLabel ? `
-        <div style="display: flex; justify-content: space-between; margin-bottom: 5px;">
-          <span>Source:</span>
-          <span>${sourceLabel}</span>
+        <div style="display: flex; justify-content: space-between; margin-bottom: 6px; padding: 0 8px;">
+          <span style="font-weight: 600;">Source:</span>
+          <span style="font-weight: 700;">${sourceLabel}</span>
         </div>
-        ` : ''}
-        <div style="display: flex; justify-content: space-between;">
-          <span>Date:</span>
-          <span>${formatDate(order.created_at)} ${formatTime(order.created_at)}</span>
+        <div style="display: flex; justify-content: space-between; padding: 0 8px;">
+          <span style="font-weight: 600;">Time:</span>
+          <span style="font-weight: 700;">${formatDate(order.created_at)} ${formatTime(order.created_at)}</span>
         </div>
       </div>
 
-      <div style="border-bottom: 1px dashed #000; margin: 10px 0;"></div>
+      <div style="border-bottom: 2px dashed #000; margin: 12px 0;"></div>
 
       <!-- Items Table -->
-      <table class="print-kitchen-table" style="width: 100%; font-size: 12px;">
+      <table class="print-kitchen-table" style="width: 100%; font-size: 13px; border-collapse: collapse;">
         <thead>
-          <tr>
-            <th style="width: 30px;">Sr</th>
-            <th>Item Description</th>
-            <th style="width: 50px; text-align: center;">Qty</th>
+          <tr style="background: #000; color: #fff;">
+            <th style="width: 35px; padding: 8px; text-align: center;">#</th>
+            <th style="padding: 8px; text-align: left;">ITEM</th>
+            <th style="width: 55px; padding: 8px; text-align: center;">QTY</th>
           </tr>
         </thead>
         <tbody>
@@ -738,29 +800,110 @@ function buildKitchenSlip(order, items, settings) {
         </tbody>
       </table>
 
-      <div style="border-bottom: 1px dashed #000; margin: 10px 0;"></div>
+      <div style="border-bottom: 2px dashed #000; margin: 12px 0;"></div>
 
       <!-- Summary -->
-      <div style="padding: 10px 0; font-size: 12px;">
-        <div style="display: flex; justify-content: space-between; margin-bottom: 5px;">
-          <span>Total Items:</span>
-          <span>${totalItems}</span>
+      <div style="padding: 12px 0; font-size: 14px; background: #f0f0f0; border: 2px solid #000; border-radius: 8px;">
+        <div style="display: flex; justify-content: space-between; margin-bottom: 8px; padding: 0 12px;">
+          <span style="font-weight: 700;">Total Items:</span>
+          <span style="font-weight: 900; font-size: 18px;">${totalItems}</span>
         </div>
-        <div style="display: flex; justify-content: space-between;">
-          <span>Total Quantity:</span>
-          <span>${totalQty}</span>
+        <div style="display: flex; justify-content: space-between; padding: 0 12px;">
+          <span style="font-weight: 700;">Total Quantity:</span>
+          <span style="font-weight: 900; font-size: 18px; color: #FF6B35;">${totalQty}</span>
         </div>
       </div>
 
       <!-- Footer -->
-      <div style="text-align: center; padding: 15px 0; margin-top: 10px; border-top: 2px dashed #000;">
-        <div style="font-size: 16px; font-weight: bold; margin-bottom: 5px;">Thank You Visit Again!</div>
-        <div style="font-size: 10px; color: #666;">Powered By asanbilling.com</div>
+      <div style="text-align: center; padding: 18px 0; margin-top: 12px; border-top: 3px double #000;">
+        <div style="font-size: 18px; font-weight: 900; margin-bottom: 6px; color: #FF6B35;">👨‍🍳 KITCHEN PREPARATION</div>
+        <div style="font-size: 12px; font-weight: 600; margin-bottom: 4px;">Thank You Visit Again!</div>
+        <div style="font-size: 11px; color: #666; font-weight: 600;">Powered By asanbilling.com</div>
       </div>
     </div>
   </body></html>`;
 }
 
+
+function buildEndOfDaySlip(result, settings) {
+  const restName = settings.restaurant_name || 'AR Restaurant';
+  const restAddress = settings.restaurant_address || 'Timber Market Pasrur';
+  const restPhone = settings.restaurant_phone || '03453434317';
+  const now = new Date();
+  
+  return `
+  <html><head><link rel="stylesheet" href="css/print.css"></head><body>
+    <div class="print-container" style="max-width: 80mm; margin: 0 auto; font-family: Arial, sans-serif;">
+      <!-- Header -->
+      <div style="text-align: center; padding: 10px 0; border-bottom: 2px solid #000;">
+        <div style="font-size: 22px; font-weight: bold; margin-bottom: 5px;">${restName.toUpperCase()}</div>
+        <div style="font-size: 11px; margin-bottom: 3px;">${restAddress}</div>
+        <div style="font-size: 11px;">Contact: ${restPhone}</div>
+      </div>
+
+      <!-- Title -->
+      <div style="text-align: center; padding: 15px 0; background: #FFE4B5; margin: 10px 0; border: 2px solid #000;">
+        <div style="font-size: 20px; font-weight: bold; color: #FF6B35;">END OF DAY REPORT</div>
+        <div style="font-size: 12px; margin-top: 5px;">${now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</div>
+        <div style="font-size: 12px;">${now.toLocaleTimeString('en-GB')}</div>
+      </div>
+
+      <!-- Session Details -->
+      <div style="padding: 10px 0; font-size: 12px;">
+        <div style="display: flex; justify-content: space-between; margin-bottom: 8px;">
+          <span>Opening Cash:</span>
+          <span style="font-weight: bold;">${currency(result.openingCash)}</span>
+        </div>
+        <div style="display: flex; justify-content: space-between; margin-bottom: 8px;">
+          <span>Total Sales:</span>
+          <span style="font-weight: bold;">${currency(result.totalSales)}</span>
+        </div>
+        <div style="display: flex; justify-content: space-between; margin-bottom: 8px;">
+          <span>Total Orders:</span>
+          <span style="font-weight: bold;">${result.totalOrders || 0}</span>
+        </div>
+        <div style="display: flex; justify-content: space-between; margin-bottom: 8px;">
+          <span>Expenses:</span>
+          <span style="font-weight: bold; color: #FF6B35;">-${currency(result.expenses || 0)}</span>
+        </div>
+      </div>
+
+      <div style="border-bottom: 1px dashed #000; margin: 10px 0;"></div>
+
+      <!-- Cash Summary -->
+      <div style="padding: 10px 0; font-size: 12px;">
+        <div style="display: flex; justify-content: space-between; margin-bottom: 8px;">
+          <span>Expected Cash:</span>
+          <span style="font-weight: bold;">${currency(result.expectedCash)}</span>
+        </div>
+        <div style="display: flex; justify-content: space-between; margin-bottom: 8px;">
+          <span>Actual Cash:</span>
+          <span style="font-weight: bold;">${currency(result.actualCash)}</span>
+        </div>
+        <div style="display: flex; justify-content: space-between; padding: 8px 0; background: #f0f0f0; margin-top: 8px; border: 1px solid #000;">
+          <span style="font-weight: bold;">Difference:</span>
+          <span style="font-weight: bold; color: ${result.difference === 0 ? 'green' : result.difference > 0 ? 'blue' : 'red'};">${result.difference === 0 ? 'Perfect Match' : result.difference > 0 ? `+${currency(Math.abs(result.difference))}` : `-${currency(Math.abs(result.difference))}`}</span>
+        </div>
+      </div>
+
+      <div style="border-bottom: 1px dashed #000; margin: 10px 0;"></div>
+
+      <!-- Notes -->
+      ${result.notes ? `
+      <div style="padding: 10px 0; font-size: 11px;">
+        <div style="font-weight: bold; margin-bottom: 5px;">Notes:</div>
+        <div style="color: #666;">${result.notes}</div>
+      </div>
+      ` : ''}
+
+      <!-- Footer -->
+      <div style="text-align: center; padding: 15px 0; margin-top: 10px; border-top: 2px solid #000;">
+        <div style="font-size: 14px; font-weight: bold; margin-bottom: 5px;">Shift Closed Successfully</div>
+        <div style="font-size: 10px; color: #666;">Powered By asanbilling.com</div>
+      </div>
+    </div>
+  </body></html>`;
+}
 
 function buildReceipt(order, settings) {
   const items = order.items || [];

@@ -50,7 +50,7 @@ async function refreshUsers() {
                 </div>
                 <div style="flex:1;min-width:0;">
                   <div style="font-weight:700;font-size:15px;">${u.name}</div>
-                  <div style="font-size:12px;color:var(--text-muted);margin-top:2px;">@${u.username}</div>
+                  <div style="font-size:12px;color:var(--text-muted);margin-top:2px;">${u.email || u.username}</div>
                 </div>
                 <div class="flex-row" style="gap:8px;flex-shrink:0;">
                   <span class="user-role-badge ${u.role}">${u.role}</span>
@@ -117,8 +117,8 @@ async function editUser(id) {
         <input class="form-control" id="usr-name" value="${user?.name || ''}" placeholder="e.g. Ahmed Ali">
       </div>
       <div class="form-group">
-        <label>Username *</label>
-        <input class="form-control" id="usr-username" value="${user?.username || ''}" placeholder="e.g. ahmed123">
+        <label>Email *</label>
+        <input class="form-control" type="email" id="usr-email" value="${user?.email || ''}" placeholder="e.g. ahmed@example.com">
       </div>
     </div>
     <div class="form-row mt-12">
@@ -151,26 +151,80 @@ async function editUser(id) {
 
 async function saveUser(id) {
   const pass = document.getElementById('usr-pass').value;
+  const email = document.getElementById('usr-email').value.trim();
   const data = {
     id: id || null,
     name: document.getElementById('usr-name').value.trim(),
-    username: document.getElementById('usr-username').value.trim(),
+    email: email,
     role: document.getElementById('usr-role').value,
     active: parseInt(document.getElementById('usr-active').value),
   };
-  if (pass) data.password = pass;
+  
   if (!id && !pass) { toast('Password is required for new users', 'error'); return; }
-  if (!data.name || !data.username) { toast('Name and username are required', 'error'); return; }
+  if (!data.name || !data.email) { toast('Name and email are required', 'error'); return; }
 
-  await window.api.saveUser(data);
-  closeModal();
-  toast('User saved successfully', 'success');
-  refreshUsers();
+  try {
+    // If Firebase is available, create/update Firebase Auth user
+    if (typeof firebase !== 'undefined' && firebase.auth && !id) {
+      // Create Firebase user
+      const userCredential = await firebase.auth().createUserWithEmailAndPassword(email, pass);
+      data.id = userCredential.user.uid;
+      
+      // Save user data to Firebase Database
+      await firebase.database().ref(`users/${data.id}`).set({
+        name: data.name,
+        email: data.email,
+        role: data.role,
+        active: data.active,
+        created_at: new Date().toISOString()
+      });
+      
+      toast('User created in Firebase successfully', 'success');
+    } else if (typeof firebase !== 'undefined' && firebase.auth && id && pass) {
+      // Update password for existing user
+      const user = firebase.auth().currentUser;
+      if (user) {
+        await user.updatePassword(pass);
+      }
+      
+      // Update user data in Firebase Database
+      await firebase.database().ref(`users/${id}`).update({
+        name: data.name,
+        email: data.email,
+        role: data.role,
+        active: data.active
+      });
+      
+      toast('User updated in Firebase successfully', 'success');
+    } else {
+      // Fallback to local storage
+      if (pass) data.password = pass;
+      await window.api.saveUser(data);
+      toast('User saved locally', 'success');
+    }
+    
+    closeModal();
+    refreshUsers();
+  } catch (error) {
+    toast('Error saving user: ' + error.message, 'error');
+  }
 }
 
 async function deleteUser(id) {
   if (!confirm('Delete this user? This cannot be undone.')) return;
-  await window.api.deleteUser(id);
-  toast('User deleted', 'success');
-  refreshUsers();
+  
+  try {
+    // If Firebase is available, delete from Firebase Auth and Database
+    if (typeof firebase !== 'undefined' && firebase.auth) {
+      await firebase.database().ref(`users/${id}`).remove();
+      // Note: Firebase Auth deletion requires admin SDK, so we just remove from database
+      toast('User removed from Firebase database', 'success');
+    } else {
+      await window.api.deleteUser(id);
+      toast('User deleted locally', 'success');
+    }
+    refreshUsers();
+  } catch (error) {
+    toast('Error deleting user: ' + error.message, 'error');
+  }
 }

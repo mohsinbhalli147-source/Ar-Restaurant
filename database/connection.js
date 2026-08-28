@@ -1,11 +1,11 @@
 /**
- * Database Connection - Simple Storage Version
- * Thin wrapper over simple-storage (electron-store + in-memory cache).
+ * Database Connection - Web Storage Version
+ * Thin wrapper over web-storage (localStorage for Web).
  *
- * NOTE: The old SQLite compatibility layer (getDB/prepare) was removed
- * because its partial SQL parsing caused silent data corruption.
+ * NOTE: This is the web-only version. Electron support has been removed.
  * All handlers now use the store API directly.
  */
+
 const {
   initStorage,
   getStorage,
@@ -27,7 +27,7 @@ const {
   syncFromFirebase,
   clearCache,
   flushSync
-} = require('./simple-storage');
+} = require('./web-storage');
 
 /**
  * Initialize database connection

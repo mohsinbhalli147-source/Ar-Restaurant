@@ -4,7 +4,7 @@
  * Storage: electron-store collections (counterSessions, dailyOrderSequence, kotTracking)
  */
 
-const { getData, addItem, updateItem, queryItems } = require('./connection');
+const { getData, addItem, updateItem, queryItems, setData } = require('./connection');
 
 function todayStr() {
   const d = new Date();
@@ -12,10 +12,32 @@ function todayStr() {
 }
 
 /**
- * No-op kept for API compatibility (collections are auto-created by store defaults)
+ * Initialize counter collections if they don't exist
  */
 function initializeCounterTables() {
-  console.log('Counter management storage ready');
+  try {
+    // Ensure collections exist
+    const counterSessions = getData('counterSessions');
+    if (!Array.isArray(counterSessions)) {
+      setData('counterSessions', []);
+    }
+    
+    const dailyOrderSequence = getData('dailyOrderSequence');
+    if (!Array.isArray(dailyOrderSequence)) {
+      setData('dailyOrderSequence', []);
+    }
+    
+    const kotTracking = getData('kotTracking');
+    if (!Array.isArray(kotTracking)) {
+      setData('kotTracking', []);
+    }
+    
+    console.log('Counter management storage ready');
+    return true;
+  } catch (err) {
+    console.error('Counter initialization error:', err);
+    return false;
+  }
 }
 
 /**
@@ -24,9 +46,17 @@ function initializeCounterTables() {
 function openCounter(openingCash, notes = '') {
   try {
     const today = todayStr();
+    
+    // Ensure counterSessions is an array
+    let counterSessions = getData('counterSessions');
+    if (!Array.isArray(counterSessions)) {
+      setData('counterSessions', []);
+      counterSessions = [];
+    }
 
-    const existingSession = queryItems('counterSessions',
-      s => s.session_date === today && s.status === 'open')[0];
+    const existingSession = counterSessions.find(
+      s => s.session_date === today && s.status === 'open'
+    );
 
     if (existingSession) {
       return { success: false, message: 'Counter is already open for today', sessionId: existingSession.id };
@@ -45,7 +75,13 @@ function openCounter(openingCash, notes = '') {
     });
 
     // Initialize daily order sequence
-    if (!getData('dailyOrderSequence').find(s => s.order_date === today)) {
+    let dailyOrderSequence = getData('dailyOrderSequence');
+    if (!Array.isArray(dailyOrderSequence)) {
+      setData('dailyOrderSequence', []);
+      dailyOrderSequence = [];
+    }
+    
+    if (!dailyOrderSequence.find(s => s.order_date === today)) {
       addItem('dailyOrderSequence', { order_date: today, last_sequence: 0 });
     }
 
@@ -100,13 +136,26 @@ function closeCounter(closingCash, notes = '') {
 function getCurrentSession() {
   try {
     const today = todayStr();
-    const session = queryItems('counterSessions',
-      s => s.session_date === today && s.status === 'open')[0];
+    
+    let counterSessions = getData('counterSessions');
+    console.log('getCurrentSession - counterSessions:', counterSessions);
+    
+    if (!Array.isArray(counterSessions)) {
+      console.log('counterSessions is not an array, initializing it');
+      setData('counterSessions', []);
+      counterSessions = [];
+    }
+    
+    const session = counterSessions.find(
+      s => s.session_date === today && s.status === 'open'
+    );
 
     if (!session) {
-      return { success: false, message: 'Counter is not open' };
+      console.log('No open session found for today:', today);
+      return { success: true, session: null, message: 'Counter is not open' };
     }
 
+    console.log('Found open session:', session);
     return { success: true, session };
   } catch (err) {
     console.error('Error getting current session:', err);
@@ -230,7 +279,12 @@ function getSessionHistory(days = 30) {
     cutoff.setDate(cutoff.getDate() - (Number(days) || 30));
     const cutoffStr = cutoff.toISOString().split('T')[0];
 
-    const sessions = queryItems('counterSessions', s => s.session_date >= cutoffStr)
+    let counterSessions = getData('counterSessions');
+    if (!Array.isArray(counterSessions)) {
+      return { success: true, sessions: [] };
+    }
+
+    const sessions = counterSessions.filter(s => s.session_date >= cutoffStr)
       .sort((a, b) => (b.session_date || '').localeCompare(a.session_date || ''));
 
     return { success: true, sessions };

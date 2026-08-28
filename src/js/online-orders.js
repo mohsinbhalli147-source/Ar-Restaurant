@@ -1,6 +1,7 @@
 let onlineOrders = [];
 let isOnlineListenerActive = false;
 let _lastKnownPendingCount = 0;
+let onlineOrdersAutoRefreshInterval = null;
 
 // ===== SOUND NOTIFICATION SYSTEM =====
 // Uses Web Audio API - no external files needed
@@ -58,6 +59,7 @@ async function loadOnlineOrders() {
         <div class="page-subtitle">Track, confirm, prepare, and deliver orders from your website and mobile app</div>
       </div>
       <div class="page-header-actions">
+        <span class="badge badge-gray" id="online-orders-last-updated" style="font-size:11px;margin-right:8px;">Updating...</span>
         <select class="form-control" id="online-order-filter-source" onchange="filterOnlineOrders()" style="width:130px;padding:8px 12px;">
           <option value="">All Channels</option>
           <option value="web">🌐 Website</option>
@@ -85,15 +87,34 @@ async function loadOnlineOrders() {
     </div>
   `;
   
+  // Clear existing auto-refresh interval
+  if (onlineOrdersAutoRefreshInterval) {
+    clearInterval(onlineOrdersAutoRefreshInterval);
+    onlineOrdersAutoRefreshInterval = null;
+  }
+  
   await filterOnlineOrders();
+  
+  // Auto-refresh every 20 seconds for faster updates (optimized for performance)
+  onlineOrdersAutoRefreshInterval = setInterval(async () => {
+    await filterOnlineOrders();
+  }, 20000);
+  
   if (!isOnlineListenerActive) {
     setTimeout(() => startLiveUpdates(), 500);
   }
 }
 
 async function filterOnlineOrders() {
+  // Skip refresh if page is not visible
+  if (APP.currentPage !== 'online-orders') return;
+  
+  // Skip if elements don't exist
+  if (!document.getElementById('online-orders-list')) return;
+  
   const status = document.getElementById('online-order-filter-status')?.value;
   const source = document.getElementById('online-order-filter-source')?.value;
+  const lastUpdatedEl = document.getElementById('online-orders-last-updated');
 
   try {
     let allWebOrders = await window.api.getWebOrders();
@@ -105,6 +126,11 @@ async function filterOnlineOrders() {
       ...allWebOrders.map(o => ({ ...o, source: 'web' })),
       ...allAndroidOrders.map(o => ({ ...o, source: 'android' }))
     ];
+    
+    // Update last updated time
+    if (lastUpdatedEl) {
+      lastUpdatedEl.textContent = 'Updated: ' + new Date().toLocaleTimeString();
+    }
     
     // Calculate pending orders for badge
     const pendingCount = allOrders.filter(o => o.status === 'pending').length;

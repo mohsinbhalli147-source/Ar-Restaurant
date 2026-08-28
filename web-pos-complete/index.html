@@ -1,0 +1,1705 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FOOD DESK - Restaurant POS</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-primary: #080808;
+      --bg-secondary: #0f0f0f;
+      --bg-tertiary: #161616;
+      --bg-card: #1a1a1a;
+      --bg-hover: #222222;
+      --border: rgba(255, 255, 255, 0.08);
+      --border-light: rgba(255, 255, 255, 0.04);
+      --accent: #FF6B35;
+      --accent-dark: #e55a24;
+      --accent-glow: rgba(255, 107, 53, 0.2);
+      --green: #10b981;
+      --red: #ef4444;
+      --yellow: #f59e0b;
+      --blue: #3b82f6;
+      --purple: #8b5cf6;
+      --text-primary: #ffffff;
+      --text-secondary: #a0a0a0;
+      --text-muted: #555;
+      --font: 'Outfit', sans-serif;
+      --font-mono: 'Space Mono', monospace;
+      --radius: 16px;
+      --radius-sm: 10px;
+      --shadow: 0 8px 32px rgba(0,0,0,0.5);
+      --sidebar-width: 220px;
+      --transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: var(--font);
+      background: var(--bg-primary);
+      color: var(--text-primary);
+      min-height: 100vh;
+    }
+
+    /* Login Screen */
+    .login-screen {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      background: linear-gradient(135deg, #0f0f0f 0%, #1a1a1a 100%);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .login-orb {
+      position: absolute;
+      border-radius: 50%;
+      filter: blur(80px);
+      opacity: 0.3;
+    }
+
+    .orb1 { width: 400px; height: 400px; background: var(--accent); top: -100px; left: -100px; }
+    .orb2 { width: 300px; height: 300px; background: var(--blue); bottom: -50px; right: -50px; }
+    .orb3 { width: 200px; height: 200px; background: var(--purple); top: 50%; left: 50%; transform: translate(-50%, -50%); }
+
+    .login-card {
+      background: rgba(26, 26, 26, 0.8);
+      backdrop-filter: blur(20px);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 48px;
+      width: 100%;
+      max-width: 420px;
+      box-shadow: var(--shadow);
+      z-index: 1;
+    }
+
+    .login-logo {
+      text-align: center;
+      margin-bottom: 32px;
+    }
+
+    .login-logo .logo-icon {
+      font-size: 48px;
+      margin-bottom: 16px;
+    }
+
+    .login-logo h1 {
+      font-size: 28px;
+      font-weight: 800;
+      color: var(--text-primary);
+      margin-bottom: 8px;
+    }
+
+    .login-logo h1::before {
+      content: "👨‍🍳 ";
+      margin-right: 8px;
+    }
+
+    .login-logo p {
+      color: var(--text-secondary);
+      font-size: 14px;
+    }
+
+    .form-group {
+      margin-bottom: 20px;
+    }
+
+    .form-group label {
+      display: block;
+      margin-bottom: 8px;
+      font-weight: 500;
+      color: var(--text-secondary);
+      font-size: 14px;
+    }
+
+    .form-group input {
+      width: 100%;
+      padding: 14px 16px;
+      background: var(--bg-tertiary);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      color: var(--text-primary);
+      font-size: 15px;
+      transition: var(--transition);
+    }
+
+    .form-group input:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-glow);
+    }
+
+    .btn-login {
+      width: 100%;
+      padding: 14px;
+      background: var(--accent);
+      color: white;
+      border: none;
+      border-radius: var(--radius-sm);
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: var(--transition);
+    }
+
+    /* Counter Status Styles */
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 16px;
+      border-radius: 20px;
+      font-weight: 600;
+      font-size: 14px;
+    }
+    
+    .status-success {
+      background: rgba(16, 185, 129, 0.2);
+      color: var(--green);
+    }
+    
+    .status-warning {
+      background: rgba(245, 158, 11, 0.2);
+      color: var(--yellow);
+    }
+    
+    .live-time {
+      font-family: var(--font-mono);
+      font-size: 18px;
+      color: var(--accent);
+      margin-top: 8px;
+    }
+    
+    /* Modal Styles */
+    .modal-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: rgba(0, 0, 0, 0.7);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 1000;
+    }
+    
+    .modal-content {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      width: 100%;
+      max-width: 500px;
+      max-height: 90vh;
+      overflow-y: auto;
+    }
+    
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 20px;
+      border-bottom: 1px solid var(--border);
+    }
+    
+    .modal-header h3 {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 700;
+    }
+    
+    .btn-close {
+      background: none;
+      border: none;
+      color: var(--text-secondary);
+      font-size: 24px;
+      cursor: pointer;
+      padding: 0;
+      width: 32px;
+      height: 32px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 50%;
+      transition: var(--transition);
+    }
+    
+    .btn-close:hover {
+      background: var(--bg-hover);
+      color: var(--text-primary);
+    }
+    
+    .modal-body {
+      padding: 20px;
+    }
+    
+    .modal-footer {
+      display: flex;
+      gap: 12px;
+      justify-content: flex-end;
+      padding: 20px;
+      border-top: 1px solid var(--border);
+    }
+    
+    @keyframes slideIn {
+      from {
+        transform: translateX(100%);
+        opacity: 0;
+      }
+      to {
+        transform: translateX(0);
+        opacity: 1;
+      }
+    }
+
+    /* Table Grid Styles */
+    .table-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+      gap: 12px;
+      margin-top: 12px;
+    }
+    
+    .table-card {
+      background: var(--bg-tertiary);
+      border: 2px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 16px;
+      text-align: center;
+      cursor: pointer;
+      transition: var(--transition);
+    }
+    
+    .table-card:hover {
+      border-color: var(--accent);
+      transform: translateY(-2px);
+    }
+    
+    .table-card.table-selected {
+      border-color: var(--accent);
+      background: rgba(255, 107, 53, 0.1);
+    }
+    
+    .table-card.table-available {
+      border-color: var(--green);
+    }
+    
+    .table-card.table-occupied {
+      border-color: var(--red);
+      opacity: 0.7;
+    }
+    
+    .table-number {
+      font-size: 24px;
+      font-weight: 800;
+      margin-bottom: 8px;
+    }
+    
+    .table-status {
+      font-size: 12px;
+      color: var(--text-secondary);
+      margin-bottom: 4px;
+    }
+    
+    .table-order {
+      font-size: 11px;
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    .btn-login:hover {
+      background: var(--accent-dark);
+      transform: translateY(-2px);
+    }
+
+    .login-error {
+      color: var(--red);
+      text-align: center;
+      margin-top: 16px;
+      font-size: 14px;
+    }
+
+    /* Main App */
+    .app {
+      display: none;
+    }
+
+    .app.active {
+      display: flex;
+    }
+
+    /* Sidebar */
+    .sidebar {
+      width: var(--sidebar-width);
+      background: var(--bg-secondary);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      position: fixed;
+      left: 0;
+      top: 0;
+    }
+
+    .sidebar-header {
+      padding: 24px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .sidebar-header .logo {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .sidebar-header .logo-icon {
+      font-size: 32px;
+    }
+
+    .sidebar-header .logo-text {
+      font-size: 20px;
+      font-weight: 800;
+      color: var(--text-primary);
+    }
+
+    .sidebar-nav {
+      flex: 1;
+      padding: 16px;
+      overflow-y: auto;
+    }
+
+    .nav-section {
+      margin-bottom: 24px;
+    }
+
+    .nav-section-title {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-bottom: 12px;
+      padding: 0 12px;
+    }
+
+    .nav-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px;
+      border-radius: var(--radius-sm);
+      color: var(--text-secondary);
+      cursor: pointer;
+      transition: var(--transition);
+      margin-bottom: 4px;
+    }
+
+    .nav-item:hover {
+      background: var(--bg-hover);
+      color: var(--text-primary);
+    }
+
+    .nav-item.active {
+      background: var(--accent);
+      color: white;
+    }
+
+    .nav-item .icon {
+      font-size: 20px;
+    }
+
+    .nav-item .label {
+      font-weight: 500;
+      font-size: 14px;
+    }
+
+    .sidebar-footer {
+      padding: 16px;
+      border-top: 1px solid var(--border);
+    }
+
+    .user-info {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px;
+      background: var(--bg-tertiary);
+      border-radius: var(--radius-sm);
+    }
+
+    .user-avatar {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      background: var(--accent);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 16px;
+    }
+
+    .user-details {
+      flex: 1;
+    }
+
+    .user-name {
+      font-weight: 600;
+      font-size: 14px;
+    }
+
+    .user-role {
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    .logout-btn {
+      padding: 8px 12px;
+      background: var(--bg-hover);
+      border: none;
+      border-radius: 6px;
+      color: var(--text-secondary);
+      cursor: pointer;
+      font-size: 12px;
+      transition: var(--transition);
+    }
+
+    .logout-btn:hover {
+      background: var(--red);
+      color: white;
+    }
+
+    /* Main Content */
+    .main-content {
+      flex: 1;
+      margin-left: var(--sidebar-width);
+      padding: 24px;
+      min-height: 100vh;
+    }
+
+    .page {
+      display: none;
+    }
+
+    .page.active {
+      display: block;
+    }
+
+    .page-header {
+      margin-bottom: 24px;
+    }
+
+    .page-title {
+      font-size: 28px;
+      font-weight: 800;
+      margin-bottom: 8px;
+    }
+
+    .page-subtitle {
+      color: var(--text-secondary);
+      font-size: 14px;
+    }
+
+    /* Cards */
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 24px;
+      margin-bottom: 20px;
+    }
+
+    .card-title {
+      font-size: 18px;
+      font-weight: 700;
+      margin-bottom: 16px;
+    }
+
+    /* Stats Grid */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 20px;
+      margin-bottom: 24px;
+    }
+
+    .stat-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 24px;
+      transition: var(--transition);
+    }
+
+    .stat-card:hover {
+      transform: translateY(-4px);
+      box-shadow: var(--shadow);
+    }
+
+    .stat-card .icon {
+      font-size: 32px;
+      margin-bottom: 12px;
+    }
+
+    .stat-card .label {
+      font-size: 13px;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: 8px;
+    }
+
+    .stat-card .value {
+      font-size: 32px;
+      font-weight: 800;
+      color: var(--text-primary);
+    }
+
+    .stat-card .sub {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: 4px;
+    }
+
+    /* Buttons */
+    .btn {
+      padding: 10px 20px;
+      border: none;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 14px;
+      transition: var(--transition);
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: white;
+    }
+
+    .btn-primary:hover {
+      background: var(--accent-dark);
+    }
+
+    .btn-secondary {
+      background: var(--bg-hover);
+      color: var(--text-primary);
+    }
+
+    .btn-secondary:hover {
+      background: var(--bg-tertiary);
+    }
+
+    .btn-danger {
+      background: var(--red);
+      color: white;
+    }
+
+    .btn-success {
+      background: var(--green);
+      color: white;
+    }
+
+    /* Tables */
+    table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+
+    th, td {
+      padding: 14px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+    }
+
+    th {
+      background: var(--bg-tertiary);
+      font-weight: 600;
+      color: var(--text-secondary);
+      font-size: 13px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    tr:hover td {
+      background: var(--bg-hover);
+    }
+
+    /* Loading */
+    .loading {
+      text-align: center;
+      padding: 40px;
+      color: var(--text-secondary);
+    }
+
+    /* Empty State */
+    .empty-state {
+      text-align: center;
+      padding: 60px 20px;
+      color: var(--text-secondary);
+    }
+
+    .empty-state-icon {
+      font-size: 48px;
+      margin-bottom: 16px;
+    }
+
+    .empty-state-title {
+      font-size: 18px;
+      font-weight: 600;
+      margin-bottom: 8px;
+    }
+
+    /* Badge */
+    .badge {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: 600;
+      text-transform: uppercase;
+    }
+
+    .badge-gray { background: var(--bg-hover); color: var(--text-secondary); }
+    .badge-green { background: rgba(16, 185, 129, 0.2); color: var(--green); }
+    .badge-red { background: rgba(239, 68, 68, 0.2); color: var(--red); }
+    .badge-yellow { background: rgba(245, 158, 11, 0.2); color: var(--yellow); }
+    .badge-blue { background: rgba(59, 130, 246, 0.2); color: var(--blue); }
+
+    /* Form Controls */
+    .form-control {
+      width: 100%;
+      padding: 12px 16px;
+      background: var(--bg-tertiary);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      color: var(--text-primary);
+      font-size: 14px;
+      transition: var(--transition);
+    }
+
+    .form-control:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-glow);
+    }
+
+    /* Grid */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 20px;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 20px;
+    }
+
+    .grid-4 {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 20px;
+    }
+
+    /* Flex */
+    .flex-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .flex-between {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    /* Responsive */
+    @media (max-width: 1024px) {
+      .sidebar {
+        transform: translateX(-100%);
+        transition: transform 0.3s;
+      }
+
+      .sidebar.open {
+        transform: translateX(0);
+      }
+
+      .main-content {
+        margin-left: 0;
+      }
+
+      .grid-2, .grid-3, .grid-4 {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- Login Screen -->
+  <div class="login-screen" id="login-screen">
+    <div class="login-orb orb1"></div>
+    <div class="login-orb orb2"></div>
+    <div class="login-orb orb3"></div>
+    <div class="login-card">
+      <div class="login-logo">
+        <div class="logo-icon">🍽️</div>
+        <h1>AR Restaurant POS</h1>
+        <p>Restaurant Management System</p>
+      </div>
+      <div class="form-group">
+        <label>Email</label>
+        <input type="email" id="login-email" placeholder="Enter email">
+      </div>
+      <div class="form-group">
+        <label>Password</label>
+        <input type="password" id="login-password" placeholder="Enter password">
+      </div>
+      <button class="btn-login" onclick="login()">Sign In</button>
+      <div class="login-error" id="login-error"></div>
+      <div style="text-align: center; margin-top: 16px;">
+        <a href="#" onclick="showRegister()" style="color: var(--accent); text-decoration: none;">Create an account</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main App -->
+  <div class="app" id="app">
+    <!-- Sidebar -->
+    <div class="sidebar">
+      <div class="sidebar-header">
+        <div class="logo">
+          <div class="logo-icon">🍽️</div>
+          <div class="logo-text">AR Restaurant</div>
+        </div>
+      </div>
+
+      <div class="sidebar-nav">
+        <div class="nav-section">
+          <div class="nav-section-title">Main</div>
+          <div class="nav-item active" onclick="navigate('dashboard')">
+            <div class="icon">📊</div>
+            <div class="label">Dashboard</div>
+          </div>
+          <div class="nav-item" onclick="navigate('pos')">
+            <div class="icon">🛒</div>
+            <div class="label">POS</div>
+          </div>
+          <div class="nav-item" onclick="navigate('orders')">
+            <div class="icon">📋</div>
+            <div class="label">Orders</div>
+          </div>
+        </div>
+
+        <div class="nav-section">
+          <div class="nav-section-title">Management</div>
+          <div class="nav-item" onclick="navigate('menu')">
+            <div class="icon">🍔</div>
+            <div class="label">Menu</div>
+          </div>
+          <div class="nav-item" onclick="navigate('tables')">
+            <div class="icon">🪑</div>
+            <div class="label">Tables</div>
+          </div>
+          <div class="nav-item" onclick="navigate('inventory')">
+            <div class="icon">📦</div>
+            <div class="label">Inventory</div>
+          </div>
+          <div class="nav-item" onclick="navigate('customers')">
+            <div class="icon">👥</div>
+            <div class="label">Customers</div>
+          </div>
+        </div>
+
+        <div class="nav-section">
+          <div class="nav-section-title">Operations</div>
+          <div class="nav-item" onclick="navigate('online-orders')">
+            <div class="icon">🌐</div>
+            <div class="label">Online Orders</div>
+          </div>
+          <div class="nav-item" onclick="navigate('delivery')">
+            <div class="icon">🚗</div>
+            <div class="label">Delivery</div>
+          </div>
+          <div class="nav-item" onclick="navigate('kds')">
+            <div class="icon">👨‍🍳</div>
+            <div class="label">Kitchen Display</div>
+          </div>
+        </div>
+
+        <div class="nav-section">
+          <div class="nav-section-title">Finance</div>
+          <div class="nav-item" onclick="navigate('expenses')">
+            <div class="icon">💸</div>
+            <div class="label">Expenses</div>
+          </div>
+          <div class="nav-item" onclick="navigate('reports')">
+            <div class="icon">📈</div>
+            <div class="label">Reports</div>
+          </div>
+        </div>
+
+        <div class="nav-section">
+          <div class="nav-section-title">System</div>
+          <div class="nav-item" onclick="navigate('users')">
+            <div class="icon">👤</div>
+            <div class="label">Users</div>
+          </div>
+          <div class="nav-item" onclick="navigate('settings')">
+            <div class="icon">⚙️</div>
+            <div class="label">Settings</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="sidebar-footer">
+        <div class="user-info">
+          <div class="user-avatar" id="user-avatar">A</div>
+          <div class="user-details">
+            <div class="user-name" id="user-name">Admin</div>
+            <div class="user-role" id="user-role">Administrator</div>
+          </div>
+          <button class="logout-btn" onclick="logout()">Logout</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Main Content -->
+    <div class="main-content">
+      <!-- Dashboard Page -->
+      <div class="page active" id="page-dashboard">
+        <div class="page-header">
+          <div class="page-title">Dashboard</div>
+          <div class="page-subtitle">Welcome back! Here's what's happening today.</div>
+        </div>
+
+        <div class="stats-grid">
+          <div class="stat-card">
+            <div class="icon">💰</div>
+            <div class="label">Today's Sales</div>
+            <div class="value" id="today-sales">Rs. 0</div>
+            <div class="sub" id="today-orders">0 orders</div>
+          </div>
+          <div class="stat-card">
+            <div class="icon">📊</div>
+            <div class="label">Today's Orders</div>
+            <div class="value" id="total-orders">0</div>
+            <div class="sub">Completed today</div>
+          </div>
+          <div class="stat-card">
+            <div class="icon">🪑</div>
+            <div class="label">Active Tables</div>
+            <div class="value" id="active-tables">0</div>
+            <div class="sub">Currently occupied</div>
+          </div>
+          <div class="stat-card">
+            <div class="icon">⏳</div>
+            <div class="label">Pending Orders</div>
+            <div class="value" id="pending-orders">0</div>
+            <div class="sub">Awaiting processing</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">Quick Actions</div>
+          <div class="grid-4">
+            <button class="btn btn-primary" onclick="navigate('pos')">New Order</button>
+            <button class="btn btn-secondary" onclick="navigate('menu')">Manage Menu</button>
+            <button class="btn btn-secondary" onclick="navigate('tables')">View Tables</button>
+            <button class="btn btn-secondary" onclick="navigate('reports')">View Reports</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">Recent Activity</div>
+          <div id="recent-activity" class="loading">Loading...</div>
+        </div>
+      </div>
+
+      <!-- POS Page -->
+      <div class="page" id="page-pos">
+        <div class="page-header">
+          <div class="page-title">Point of Sale</div>
+          <div class="page-subtitle">Create and manage orders</div>
+        </div>
+        <div id="pos-content">
+          <div class="loading">Loading POS...</div>
+        </div>
+      </div>
+
+      <!-- Orders Page -->
+      <div class="page" id="page-orders">
+        <div class="page-header">
+          <div class="page-title">Orders Management</div>
+          <div class="page-subtitle">View and manage all orders</div>
+        </div>
+        <div class="card">
+          <div class="loading">Orders - Loading...</div>
+        </div>
+      </div>
+
+      <!-- Menu Page -->
+      <div class="page" id="page-menu">
+        <div class="page-header">
+          <div class="page-title">Menu Management</div>
+          <div class="page-subtitle">Manage categories and menu items</div>
+        </div>
+        <div class="card">
+          <div class="loading">Menu - Loading...</div>
+        </div>
+      </div>
+
+      <!-- Tables Page -->
+      <div class="page" id="page-tables">
+        <div class="page-header">
+          <div class="page-title">Table Management</div>
+          <div class="page-subtitle">Manage restaurant tables</div>
+        </div>
+        <div class="card">
+          <div class="loading">Tables - Loading...</div>
+        </div>
+      </div>
+
+      <!-- Inventory Page -->
+      <div class="page" id="page-inventory">
+        <div class="page-header">
+          <div class="page-title">Inventory Management</div>
+          <div class="page-subtitle">Track stock and ingredients</div>
+        </div>
+        <div class="card">
+          <div class="loading">Inventory - Loading...</div>
+        </div>
+      </div>
+
+      <!-- Customers Page -->
+      <div class="page" id="page-customers">
+        <div class="page-header">
+          <div class="page-title">Customer Management</div>
+          <div class="page-subtitle">Manage customer database</div>
+        </div>
+        <div class="card">
+          <div class="loading">Customers - Loading...</div>
+        </div>
+      </div>
+
+      <!-- Online Orders Page -->
+      <div class="page" id="page-online-orders">
+        <div class="page-header">
+          <div class="page-title">Online Orders</div>
+          <div class="page-subtitle">Website and Android app orders</div>
+        </div>
+        <div class="card">
+          <div class="loading">Online Orders - Loading...</div>
+        </div>
+      </div>
+
+      <!-- Delivery Page -->
+      <div class="page" id="page-delivery">
+        <div class="page-header">
+          <div class="page-title">Delivery Management</div>
+          <div class="page-subtitle">Manage delivery orders</div>
+        </div>
+        <div class="card">
+          <div class="loading">Delivery - Loading...</div>
+        </div>
+      </div>
+
+      <!-- KDS Page -->
+      <div class="page" id="page-kds">
+        <div class="page-header">
+          <div class="page-title">Kitchen Display System</div>
+          <div class="page-subtitle">Real-time kitchen orders</div>
+        </div>
+        <div class="card">
+          <div class="loading">KDS - Loading...</div>
+        </div>
+      </div>
+
+      <!-- Expenses Page -->
+      <div class="page" id="page-expenses">
+        <div class="page-header">
+          <div class="page-title">Expense Management</div>
+          <div class="page-subtitle">Track business expenses</div>
+        </div>
+        <div class="card">
+          <div class="loading">Expenses - Loading...</div>
+        </div>
+      </div>
+
+      <!-- Reports Page -->
+      <div class="page" id="page-reports">
+        <div class="page-header">
+          <div class="page-title">Reports & Analytics</div>
+          <div class="page-subtitle">Business intelligence and insights</div>
+        </div>
+        <div class="card">
+          <div class="loading">Reports - Loading...</div>
+        </div>
+      </div>
+
+      <!-- Users Page -->
+      <div class="page" id="page-users">
+        <div class="page-header">
+          <div class="page-title">User Management</div>
+          <div class="page-subtitle">Manage staff and permissions</div>
+        </div>
+        <div class="card">
+          <div class="loading">Users - Loading...</div>
+        </div>
+      </div>
+
+      <!-- Settings Page -->
+      <div class="page" id="page-settings">
+        <div class="page-header">
+          <div class="page-title">Settings</div>
+          <div class="page-subtitle">Configure system settings</div>
+        </div>
+        <div class="card">
+          <div class="loading">Settings - Loading...</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from 'https://www.gstatic.com/firebasejs/9.22.0/firebase-app.js';
+    import { getDatabase, ref, onValue, get, set, update, push } from 'https://www.gstatic.com/firebasejs/9.22.0/firebase-database.js';
+    import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged, createUserWithEmailAndPassword } from 'https://www.gstatic.com/firebasejs/9.22.0/firebase-auth.js';
+
+    // Firebase Configuration - AR Restaurant Software
+    const firebaseConfig = {
+      apiKey: "AIzaSyAFv6beBFhtOJt3t3sUzCLPMOr35Lxmyew",
+      authDomain: "ar-restaurant-software-b7262.firebaseapp.com",
+      projectId: "ar-restaurant-software-b7262",
+      databaseURL: "https://ar-restaurant-software-b7262-default-rtdb.asia-southeast1.firebasedatabase.app",
+      storageBucket: "ar-restaurant-software-b7262.firebasestorage.app",
+      messagingSenderId: "1090772649817",
+      appId: "1:1090772649817:web:f18e9cd9b7a88370ce6e48",
+      measurementId: "G-2E5V54X0Z0"
+    };
+
+    let app, db, auth;
+    let currentUser = null;
+
+    function initFirebase() {
+      try {
+        app = initializeApp(firebaseConfig);
+        db = getDatabase(app);
+        auth = getAuth(app);
+        
+        console.log('Firebase initialized');
+        console.log('Auth initialized:', auth);
+        
+        if (!auth) {
+          console.error('Auth is null/undefined after initialization');
+          alert('⚠️ Firebase Authentication failed to initialize.\n\nPlease enable Authentication in Firebase Console:\n1. Go to https://console.firebase.google.com/\n2. Select project: ar-restaurant-software\n3. Click Authentication\n4. Click "Get Started"\n5. Enable Email/Password sign-in method\n6. Save\n7. Refresh this page');
+          return;
+        }
+        
+        // Make db available globally for POS.js
+        window.db = db;
+        window.ref = ref;
+        window.onValue = onValue;
+        window.get = get;
+        window.set = set;
+        window.update = update;
+        window.push = push;
+      } catch (error) {
+        console.error('Firebase initialization error:', error);
+        alert('⚠️ Firebase initialization failed: ' + error.message + '\n\nPlease check your Firebase configuration and ensure Authentication is enabled.');
+      }
+    }
+
+    // Authentication
+    window.login = async function() {
+      const email = document.getElementById('login-email').value;
+      const password = document.getElementById('login-password').value;
+
+      if (!email || !password) {
+        document.getElementById('login-error').textContent = 'Please enter email and password';
+        return;
+      }
+
+      if (!auth) {
+        console.error('Auth not initialized');
+        document.getElementById('login-error').textContent = 'Authentication system not ready. Please refresh the page.';
+        return;
+      }
+
+      try {
+        const userCredential = await signInWithEmailAndPassword(auth, email, password);
+        currentUser = userCredential.user;
+        showApp();
+      } catch (error) {
+        console.error('Login error:', error);
+        const errorMessage = getAuthErrorMessage(error.code);
+        document.getElementById('login-error').textContent = errorMessage;
+      }
+    };
+
+    function getAuthErrorMessage(errorCode) {
+      switch(errorCode) {
+        case 'auth/user-not-found':
+          return 'No account found with this email';
+        case 'auth/wrong-password':
+          return 'Incorrect password';
+        case 'auth/invalid-email':
+          return 'Invalid email address';
+        case 'auth/user-disabled':
+          return 'This account has been disabled';
+        case 'auth/too-many-requests':
+          return 'Too many attempts. Please try again later';
+        default:
+          return 'Login failed. Please try again';
+      }
+    }
+
+    window.showRegister = function() {
+      document.getElementById('login-screen').innerHTML = `
+        <div class="login-orb orb1"></div>
+        <div class="login-orb orb2"></div>
+        <div class="login-orb orb3"></div>
+        <div class="login-card">
+          <div class="login-logo">
+            <div class="logo-icon">🍽️</div>
+            <h1>Create Account</h1>
+            <p>AR Restaurant POS</p>
+          </div>
+          <div class="form-group">
+            <label>Full Name</label>
+            <input type="text" id="register-name" placeholder="Enter your name">
+          </div>
+          <div class="form-group">
+            <label>Email</label>
+            <input type="email" id="register-email" placeholder="Enter email">
+          </div>
+          <div class="form-group">
+            <label>Password</label>
+            <input type="password" id="register-password" placeholder="Create password (min 6 characters)">
+          </div>
+          <div class="form-group">
+            <label>Confirm Password</label>
+            <input type="password" id="register-confirm" placeholder="Confirm password">
+          </div>
+          <button class="btn-login" onclick="register()">Create Account</button>
+          <div class="login-error" id="register-error"></div>
+          <div style="text-align: center; margin-top: 16px;">
+            <a href="#" onclick="showLogin()" style="color: var(--accent); text-decoration: none;">Back to Login</a>
+          </div>
+        </div>
+      `;
+    };
+
+    window.showLogin = function() {
+      location.reload();
+    };
+
+    window.register = async function() {
+      const name = document.getElementById('register-name').value;
+      const email = document.getElementById('register-email').value;
+      const password = document.getElementById('register-password').value;
+      const confirm = document.getElementById('register-confirm').value;
+
+      if (!name || !email || !password || !confirm) {
+        document.getElementById('register-error').textContent = 'Please fill all fields';
+        return;
+      }
+
+      if (password.length < 6) {
+        document.getElementById('register-error').textContent = 'Password must be at least 6 characters';
+        return;
+      }
+
+      if (password !== confirm) {
+        document.getElementById('register-error').textContent = 'Passwords do not match';
+        return;
+      }
+
+      if (!auth) {
+        console.error('Auth not initialized');
+        document.getElementById('register-error').textContent = 'Authentication system not ready. Please refresh the page.';
+        return;
+      }
+
+      try {
+        const userCredential = await createUserWithEmailAndPassword(auth, email, password);
+        currentUser = userCredential.user;
+        
+        // Save user data to Firebase
+        await set(ref(db, `users/${currentUser.uid}`), {
+          name: name,
+          email: email,
+          role: 'staff', // Default role
+          created_at: new Date().toISOString()
+        });
+        
+        showApp();
+      } catch (error) {
+        console.error('Registration error:', error);
+        const errorMessage = getAuthErrorMessage(error.code);
+        document.getElementById('register-error').textContent = errorMessage;
+      }
+    };
+
+    window.logout = async function() {
+      if (!auth) {
+        console.error('Auth not initialized');
+        return;
+      }
+      
+      try {
+        await signOut(auth);
+        currentUser = null;
+        const loginScreen = document.getElementById('login-screen');
+        const app = document.getElementById('app');
+        if (loginScreen) loginScreen.style.display = 'flex';
+        if (app) app.classList.remove('active');
+      } catch (error) {
+        console.error('Logout error:', error);
+      }
+    };
+
+    async function showApp() {
+      const loginScreen = document.getElementById('login-screen');
+      const app = document.getElementById('app');
+      if (loginScreen) loginScreen.style.display = 'none';
+      if (app) app.classList.add('active');
+      
+      // Load user data from Firebase
+      try {
+        const userSnapshot = await get(ref(db, `users/${currentUser.uid}`));
+        const userData = userSnapshot.val();
+        
+        const userName = userData?.name || currentUser.email?.split('@')[0] || 'User';
+        document.getElementById('user-name').textContent = userName;
+        document.getElementById('user-role').textContent = userData?.role || 'Staff';
+        document.getElementById('user-avatar').textContent = (userName[0] || 'U').toUpperCase();
+      } catch (error) {
+        console.error('Error loading user data:', error);
+        document.getElementById('user-name').textContent = currentUser.email?.split('@')[0] || 'User';
+        document.getElementById('user-role').textContent = 'Staff';
+        document.getElementById('user-avatar').textContent = (currentUser.email?.[0] || 'U').toUpperCase();
+      }
+      
+      loadDashboard();
+    }
+
+    // Navigation
+    window.navigate = function(pageName) {
+      document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+      document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+      
+      const pageElement = document.getElementById(`page-${pageName}`);
+      if (pageElement) pageElement.classList.add('active');
+      
+      // Update active nav item
+      const navItems = document.querySelectorAll('.nav-item');
+      navItems.forEach(item => {
+        if (item.textContent.toLowerCase().includes(pageName.replace('-', ' '))) {
+          item.classList.add('active');
+        }
+      });
+
+      // Load page content
+      if (pageName === 'pos') {
+        loadPOS();
+      } else if (pageName === 'orders') {
+        loadOrders();
+      } else if (pageName === 'menu') {
+        loadMenu();
+      } else if (pageName === 'tables') {
+        loadTables();
+      } else if (pageName === 'reports') {
+        loadReports();
+      } else if (pageName === 'online-orders') {
+        loadOnlineOrders();
+      } else if (pageName === 'kds') {
+        loadKDS();
+      } else if (pageName === 'inventory') {
+        loadInventory();
+      } else if (pageName === 'customers') {
+        loadCustomers();
+      } else if (pageName === 'delivery') {
+        loadDelivery();
+      } else if (pageName === 'expenses') {
+        loadExpenses();
+      } else if (pageName === 'users') {
+        loadUsers();
+      } else if (pageName === 'settings') {
+        loadSettings();
+      } else {
+        loadPageContent(pageName);
+      }
+    };
+
+    function loadPageContent(pageName) {
+      const pageElement = document.getElementById(`page-${pageName}`);
+      const cardElement = pageElement.querySelector('.card');
+      
+      if (cardElement && cardElement.querySelector('.loading')) {
+        cardElement.innerHTML = `<div class="empty-state">
+          <div class="empty-state-icon">🚧</div>
+          <div class="empty-state-title">${pageName.charAt(0).toUpperCase() + pageName.slice(1)} - Coming Soon</div>
+        </div>`;
+      }
+    }
+
+    // Load POS
+    async function loadPOS() {
+      const posContent = document.getElementById('pos-content');
+      if (!posContent) return;
+      
+      try {
+        // Load POS script dynamically
+        if (!window.initPOS) {
+          const script = document.createElement('script');
+          script.src = 'pos.js';
+          script.type = 'module';
+          document.head.appendChild(script);
+          
+          await new Promise((resolve) => {
+            script.onload = resolve;
+          });
+        }
+        
+        if (window.initPOS) {
+          await window.initPOS();
+        }
+      } catch (error) {
+        console.error('Error loading POS:', error);
+        posContent.innerHTML = `<div class="error">Error loading POS: ${error.message}</div>`;
+      }
+    }
+
+    // Load Orders
+    async function loadOrders() {
+      try {
+        // Load orders script dynamically
+        if (!window.initOrders) {
+          const script = document.createElement('script');
+          script.src = 'orders.js';
+          script.type = 'module';
+          document.head.appendChild(script);
+          
+          await new Promise((resolve) => {
+            script.onload = resolve;
+          });
+        }
+        
+        if (window.initOrders) {
+          await window.initOrders();
+        }
+      } catch (error) {
+        console.error('Error loading orders:', error);
+      }
+    }
+
+    // Load Menu
+    async function loadMenu() {
+      try {
+        // Load menu script dynamically
+        if (!window.initMenu) {
+          const script = document.createElement('script');
+          script.src = 'menu.js';
+          script.type = 'module';
+          document.head.appendChild(script);
+          
+          await new Promise((resolve) => {
+            script.onload = resolve;
+          });
+        }
+        
+        if (window.initMenu) {
+          await window.initMenu();
+        }
+      } catch (error) {
+        console.error('Error loading menu:', error);
+      }
+    }
+
+    // Load Tables
+    async function loadTables() {
+      try {
+        // Load tables script dynamically
+        if (!window.initTables) {
+          const script = document.createElement('script');
+          script.src = 'tables.js';
+          script.type = 'module';
+          document.head.appendChild(script);
+          
+          await new Promise((resolve) => {
+            script.onload = resolve;
+          });
+        }
+        
+        if (window.initTables) {
+          await window.initTables();
+        }
+      } catch (error) {
+        console.error('Error loading tables:', error);
+      }
+    }
+
+    // Load Reports
+    async function loadReports() {
+      try {
+        // Load reports script dynamically
+        if (!window.initReports) {
+          const script = document.createElement('script');
+          script.src = 'reports.js';
+          script.type = 'module';
+          document.head.appendChild(script);
+          
+          await new Promise((resolve) => {
+            script.onload = resolve;
+          });
+        }
+        
+        if (window.initReports) {
+          await window.initReports();
+        }
+      } catch (error) {
+        console.error('Error loading reports:', error);
+      }
+    }
+
+    // Load Online Orders
+    async function loadOnlineOrders() {
+      try {
+        // Load online orders script dynamically
+        if (!window.initOnlineOrders) {
+          const script = document.createElement('script');
+          script.src = 'online-orders.js';
+          script.type = 'module';
+          document.head.appendChild(script);
+          
+          await new Promise((resolve) => {
+            script.onload = resolve;
+          });
+        }
+        
+        if (window.initOnlineOrders) {
+          await window.initOnlineOrders();
+        }
+      } catch (error) {
+        console.error('Error loading online orders:', error);
+      }
+    }
+
+    // Load KDS
+    async function loadKDS() {
+      try {
+        // Load KDS script dynamically
+        if (!window.initKDS) {
+          const script = document.createElement('script');
+          script.src = 'kds.js';
+          script.type = 'module';
+          document.head.appendChild(script);
+          
+          await new Promise((resolve) => {
+            script.onload = resolve;
+          });
+        }
+        
+        if (window.initKDS) {
+          await window.initKDS();
+        }
+      } catch (error) {
+        console.error('Error loading KDS:', error);
+      }
+    }
+
+    // Load Inventory
+    async function loadInventory() {
+      try {
+        // Load inventory script dynamically
+        if (!window.initInventory) {
+          const script = document.createElement('script');
+          script.src = 'inventory.js';
+          script.type = 'module';
+          document.head.appendChild(script);
+          
+          await new Promise((resolve) => {
+            script.onload = resolve;
+          });
+        }
+        
+        if (window.initInventory) {
+          await window.initInventory();
+        }
+      } catch (error) {
+        console.error('Error loading inventory:', error);
+      }
+    }
+
+    // Load Customers
+    async function loadCustomers() {
+      try {
+        // Load customers script dynamically
+        if (!window.initCustomers) {
+          const script = document.createElement('script');
+          script.src = 'customers.js';
+          script.type = 'module';
+          document.head.appendChild(script);
+          
+          await new Promise((resolve) => {
+            script.onload = resolve;
+          });
+        }
+        
+        if (window.initCustomers) {
+          await window.initCustomers();
+        }
+      } catch (error) {
+        console.error('Error loading customers:', error);
+      }
+    }
+
+    // Load Delivery
+    async function loadDelivery() {
+      try {
+        // Load delivery script dynamically
+        if (!window.initDelivery) {
+          const script = document.createElement('script');
+          script.src = 'delivery.js';
+          script.type = 'module';
+          document.head.appendChild(script);
+          
+          await new Promise((resolve) => {
+            script.onload = resolve;
+          });
+        }
+        
+        if (window.initDelivery) {
+          await window.initDelivery();
+        }
+      } catch (error) {
+        console.error('Error loading delivery:', error);
+      }
+    }
+
+    // Load Expenses
+    async function loadExpenses() {
+      try {
+        // Load expenses script dynamically
+        if (!window.initExpenses) {
+          const script = document.createElement('script');
+          script.src = 'expenses.js';
+          script.type = 'module';
+          document.head.appendChild(script);
+          
+          await new Promise((resolve) => {
+            script.onload = resolve;
+          });
+        }
+        
+        if (window.initExpenses) {
+          await window.initExpenses();
+        }
+      } catch (error) {
+        console.error('Error loading expenses:', error);
+      }
+    }
+
+    // Load Users
+    async function loadUsers() {
+      try {
+        // Load users script dynamically
+        if (!window.initUsers) {
+          const script = document.createElement('script');
+          script.src = 'users.js';
+          script.type = 'module';
+          document.head.appendChild(script);
+          
+          await new Promise((resolve) => {
+            script.onload = resolve;
+          });
+        }
+        
+        if (window.initUsers) {
+          await window.initUsers();
+        }
+      } catch (error) {
+        console.error('Error loading users:', error);
+      }
+    }
+
+    // Load Settings
+    async function loadSettings() {
+      try {
+        // Load settings script dynamically
+        if (!window.initSettings) {
+          const script = document.createElement('script');
+          script.src = 'settings.js';
+          script.type = 'module';
+          document.head.appendChild(script);
+          
+          await new Promise((resolve) => {
+            script.onload = resolve;
+          });
+        }
+        
+        if (window.initSettings) {
+          await window.initSettings();
+        }
+      } catch (error) {
+        console.error('Error loading settings:', error);
+      }
+    }
+
+    // Dashboard
+    function loadDashboard() {
+      if (!db) return;
+
+      // Listen to realtime stats
+      const statsRef = ref(db, 'realtime_stats');
+      onValue(statsRef, (snapshot) => {
+        const data = snapshot.val();
+        if (data) {
+          document.getElementById('today-sales').textContent = `Rs. ${data.todaySales?.toLocaleString() || 0}`;
+          document.getElementById('total-orders').textContent = data.todayOrders || 0;
+          document.getElementById('active-tables').textContent = data.activeTables || 0;
+          document.getElementById('pending-orders').textContent = data.pendingOrders || 0;
+          document.getElementById('today-orders').textContent = `${data.todayOrders || 0} orders`;
+        }
+      });
+
+      document.getElementById('recent-activity').innerHTML = '<p>Recent activity will appear here</p>';
+    }
+
+    // Initialize Firebase first
+    initFirebase();
+
+    // Set up auth state listener after initialization
+    setTimeout(() => {
+      if (auth) {
+        try {
+          onAuthStateChanged(auth, (user) => {
+            if (user) {
+              currentUser = user;
+              showApp();
+            }
+          });
+        } catch (error) {
+          console.error('Auth state listener error:', error);
+          document.getElementById('login-error').textContent = 'Authentication error. Please enable Firebase Authentication in console.';
+        }
+      } else {
+        console.error('Auth still not initialized after timeout');
+        document.getElementById('login-error').textContent = '⚠️ Authentication not enabled. Please enable Firebase Authentication in Firebase Console (see FIREBASE_SETUP.md)';
+      }
+    }, 1000);
+  </script>
+</body>
+</html>
